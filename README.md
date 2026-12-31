@@ -34,15 +34,106 @@ Planned next: students (permanent ID), terms, attendance by date, training repor
 5. **Project settings** > Your apps > Web (`</>`): register an app, copy `apiKey`, `authDomain`, `projectId`, `appId`.
 6. **GitHub** repo > Settings > Secrets and variables > Actions: add `FIREBASE_API_KEY`, `FIREBASE_AUTH_DOMAIN`, `FIREBASE_PROJECT_ID`, `FIREBASE_APP_ID`.
 7. **GitHub** repo > Settings > Pages: Source = *GitHub Actions*; Custom domain = `portal.techbasengr.com.ng`; tick *Enforce HTTPS* once available.
-8. **DNS at Whogohost**: add a `CNAME` record, host `portal`, value `techbaseng.github.io`.
-9. **First administrator**: open the portal, create an account with your email and confirm it. In Firebase > Authentication > Users copy your *User UID*. In Firestore create document `users/<that UID>` with: `name` (string), `email` (string, lowercase), `role` = `admin` (string), `schoolIds` (array, empty), `campusIds` (array, empty), `active` = true (boolean), `createdAt` (timestamp). Back in the portal press *Check again*.
+8. **DNS at Whogohost** (this points `portal.techbasengr.com.ng` at the portal). See "Step 8 in detail" below.
+9. **First administrator** (this makes you the boss account). See "Step 9 in detail" below.
 
-## Development
-```
-npm ci
-npm run dev           # needs VITE_FIREBASE_* in .env.local
-npm run typecheck
-npm run test:rules    # Firestore emulator + rules tests (needs Java)
-npm run build
-```
-Rules tests run automatically on every pull request (`.github/workflows/ci.yml`).
+### Step 8 in detail: add the DNS record at Whogohost
+A DNS record is like an address-book entry. This one tells the internet: "when someone types `portal.techbasengr.com.ng`, send them to GitHub, where the portal lives."
+
+1. Go to https://whogohost.com and log in to your client area.
+2. Click **Domains**, then **My Domains**.
+3. Click **techbasengr.com.ng**, then look for **Manage DNS** (it may be called *DNS Management* or *Manage Nameservers / DNS Records*).
+4. Click **Add record** (or **Add new record**) and fill in:
+   - **Type:** `CNAME`
+   - **Name** (also called *Host*): `portal`  (only that word, not the whole address)
+   - **Value** (also called *Target* or *Points to*): `techbaseng.github.io`  (no `https://`, no slash, no spaces)
+   - **TTL:** leave the default
+5. Click **Save**.
+6. **Do not change or delete any other record.** The records for `@` and `www` keep your main website working.
+7. Wait. It can take a few minutes, sometimes up to a few hours. To check, open https://dnschecker.org, choose **CNAME**, type `portal.techbasengr.com.ng`, and press Search. When you see `techbaseng.github.io`, it is ready.
+8. Go to the repo on GitHub: **Settings > Pages**. Under *Custom domain* it should say `portal.techbasengr.com.ng`. If it says "DNS check unsuccessful", wait a little and press **Check again**.
+9. When the green tick appears, tick **Enforce HTTPS**. If the box is greyed out, wait up to an hour and refresh the page. GitHub is still preparing the security certificate.
+10. Open https://portal.techbasengr.com.ng. You should see the portal landing page.
+
+If you have trouble: make sure the Name is only `portal`, the Value is exactly `techbaseng.github.io`, and the record type is CNAME (not A).
+
+### Step 9 in detail: make yourself the first administrator
+Everyone else joins by invitation, but someone has to be first. You create your own administrator record by hand, once, in the Firebase console. Nobody else can do this, because the rules do not allow it from the website.
+
+**Part A: create your login**
+1. Open https://portal.techbasengr.com.ng and click **Sign in**, then **New account**.
+2. Type your full name, your email, and a password of at least 8 characters, then click **Create account**.
+3. Open your email (check spam too) and click the confirmation link from Firebase.
+4. Go back to the portal and click **I have confirmed it**. You will now see **No invitation found**. That is expected. Leave this page open.
+
+**Part B: copy your User UID**
+1. Open https://console.firebase.google.com and open your `techbase-portal` project.
+2. In the left menu click **Build > Authentication**, then the **Users** tab.
+3. Find your email. In the **User UID** column, click the copy icon (or select the text and copy it). It is a long mix of letters and numbers.
+
+**Part C: create your administrator record**
+1. In the left menu click **Build > Firestore Database**, then the **Data** tab.
+2. Click **Start collection**. For *Collection ID* type `users` (lower case) and click **Next**.
+3. For *Document ID*, paste your User UID exactly. Do not click *Auto-ID*.
+4. Add these fields one by one (name, type, value). Spelling and the **type** matter:
+
+   | Field | Type | Value |
+   |---|---|---|
+   | `name` | string | your full name |
+   | `email` | string | your email, all lower case |
+   | `role` | string | `admin` |
+   | `schoolIds` | array | leave empty (see note) |
+   | `campusIds` | array | leave empty (see note) |
+   | `active` | boolean | `true` |
+   | `createdAt` | timestamp | pick today's date and time |
+
+   Note: if the console will not save an empty array, add one item to it with the text `none`. This does no harm for an administrator.
+5. Click **Save**.
+
+**Part D: finish**
+1. Go back to the portal tab and click **Check again**.
+2. You should now see **Hello** and your name, with **Schools**, **Staff** and **Activity** at the top. You are the administrator.
+
+If it still says **No invitation found**, check these in order:
+- The Document ID is exactly your User UID (no spaces at the start or end).
+- `role` is the word `admin`, typed as a string.
+- `active` is a **boolean** set to true, not the text "true".
+- You confirmed your email (Part A, step 3).
+
+After this, add schools on **Schools**, then invite your instructors and principals on **Staff**.
+
+## Development (optional)
+You do **not** need this to use the portal. This part is for running a copy on your own computer while changing the code. Claude can do the coding for you.
+
+**One-time setup on your computer**
+1. Install **Node.js** version 22 or newer from https://nodejs.org (choose the LTS download). Check it worked by opening a terminal and typing `node -v`.
+2. Install **Git** from https://git-scm.com.
+3. Download the project: `git clone https://github.com/techbaseng/techbase-portal` then `cd techbase-portal`.
+4. Install what the project needs: `npm ci` (this can take a minute).
+5. Create a file called `.env.local` in the project folder with your Firebase values (the same four as in the checklist):
+   ```
+   VITE_FIREBASE_API_KEY=...
+   VITE_FIREBASE_AUTH_DOMAIN=...
+   VITE_FIREBASE_PROJECT_ID=...
+   VITE_FIREBASE_APP_ID=...
+   ```
+   This file is private to your computer and is never uploaded.
+6. In Firebase > Authentication > Settings > Authorized domains, add `localhost`.
+
+**Everyday commands**
+| Command | What it does |
+|---|---|
+| `npm run dev` | Starts the portal at http://localhost:5173. Edits show up straight away. Stop it with Ctrl+C. |
+| `npm run typecheck` | Looks for mistakes in the code without running it. |
+| `npm run test:rules` | Tests the security rules on a pretend database. Needs Java 25 or newer (get "Temurin 25" from https://adoptium.net). The first run downloads the emulator. |
+| `npm run build` | Makes the finished website in a folder called `dist`. |
+
+**Careful:** `npm run dev` talks to your real Firebase project, so anything you add while testing is real. For practice, create a second Firebase project called `techbase-portal-test` and put its values in `.env.local`.
+
+**How a change goes live**
+1. Work on a branch and open a pull request. GitHub runs the checks automatically (type check plus the security-rules tests). Wait for the green tick.
+2. Click **Merge pull request**, then **Confirm merge**.
+3. The **Deploy** workflow starts by itself. Watch it in the repo's **Actions** tab. After about two minutes the new version is live.
+4. If the green tick is missing or Deploy shows a red cross, click it to read the error, or send a screenshot to Claude.
+
+**Changing the security rules:** after merging a change to `firebase/firestore.rules`, copy the file's whole contents into Firebase > Firestore Database > **Rules** and press **Publish**. Merging alone does not update the live database rules.
