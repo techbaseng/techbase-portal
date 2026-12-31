@@ -1,0 +1,38 @@
+:root{--blue:#0b5fe0;--blue-d:#0847a8;--grey:#4b5563;--ink:#0f172a;--mute:#64748b;--line:#e2e8f0;--bg:#f5f8fd;--card:#fff;--ok:#15803d;--bad:#b91c1c;--warn:#b45309;--r:14px}
+@media (prefers-color-scheme:dark){:root{--ink:#e8eefc;--mute:#9fb0cc;--line:#26324a;--bg:#0c1322;--card:#121b2f;--grey:#b6c3dc;--blue:#5b9bff;--blue-d:#8bb8ff}}
+*{box-sizing:border-box}html{-webkit-text-size-adjust:100%}
+body{margin:0;font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink);background:var(--bg)}
+a{color:var(--blue)}h1,h2,h3{line-height:1.2;margin:0 0 .5em}h1{font-size:1.7rem}h2{font-size:1.25rem}h3{font-size:1.05rem}
+.wrap{max-width:1040px;margin:0 auto;padding:0 16px}
+.brand{font-weight:800;letter-spacing:.02em;font-size:1.15rem;text-decoration:none;color:var(--grey)}.brand b{color:var(--blue)}
+header.top{background:var(--card);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
+header.top .wrap{display:flex;align-items:center;gap:12px;min-height:56px;flex-wrap:wrap;padding-top:6px;padding-bottom:6px}
+nav.main{display:flex;gap:4px;flex-wrap:wrap;margin-left:8px}
+nav.main a{padding:8px 12px;border-radius:10px;text-decoration:none;color:var(--grey);font-weight:600;min-height:40px;display:inline-flex;align-items:center}
+nav.main a.on{background:color-mix(in srgb,var(--blue) 14%,transparent);color:var(--blue)}
+.sp{flex:1}.who{font-size:.85rem;color:var(--mute)}
+main{padding:24px 0 56px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:18px;margin-bottom:16px}
+.grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}
+.stat{font-size:2rem;font-weight:800;color:var(--blue);line-height:1}.stat small{display:block;font-size:.85rem;font-weight:600;color:var(--mute);margin-top:6px}
+label{display:block;font-weight:600;font-size:.9rem;margin:10px 0 4px}
+input,select,textarea{width:100%;font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:11px 12px;min-height:44px}
+input:focus,select:focus,button:focus-visible,a:focus-visible{outline:3px solid color-mix(in srgb,var(--blue) 45%,transparent);outline-offset:1px}
+button,.btn{font:inherit;font-weight:700;border:0;border-radius:10px;padding:11px 18px;min-height:44px;background:var(--blue);color:#fff;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+@media (prefers-color-scheme:dark){button,.btn{color:#06101f}}
+button.ghost,.btn.ghost{background:transparent;color:var(--blue);border:1px solid var(--line)}
+button.danger{background:var(--bad);color:#fff}button.small{padding:6px 12px;min-height:36px;font-size:.88rem}
+button:disabled{opacity:.55;cursor:not-allowed}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}.row>*{flex:0 0 auto}.grow{flex:1 1 200px!important}
+.msg{padding:10px 12px;border-radius:10px;margin:10px 0;font-size:.95rem}.msg.err{background:#fee2e2;color:#7f1d1d}.msg.ok{background:#dcfce7;color:#14532d}.msg.info{background:#e0ecff;color:#0b2a5c}
+@media (prefers-color-scheme:dark){.msg.err{background:#3b1414;color:#fecaca}.msg.ok{background:#0f2e1b;color:#bbf7d0}.msg.info{background:#112349;color:#cfe0ff}}
+.tag{display:inline-block;font-size:.75rem;font-weight:700;padding:2px 9px;border-radius:99px;background:color-mix(in srgb,var(--blue) 14%,transparent);color:var(--blue)}.tag.off{background:#e5e7eb;color:#4b5563}
+@media (prefers-color-scheme:dark){.tag.off{background:#2a3347;color:#b6c3dc}}
+.list>div{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:12px 0;border-top:1px solid var(--line)}.list>div:first-child{border-top:0}
+.list .t{flex:1 1 220px;min-width:0;overflow-wrap:anywhere}.list .t small{display:block;color:var(--mute)}
+.hero{padding:56px 0 40px}.hero h1{font-size:clamp(1.9rem,6vw,3rem);max-width:15ch}.hero p{max-width:52ch;color:var(--grey);font-size:1.1rem}
+.center{max-width:440px;margin:40px auto}.tabs{display:flex;gap:6px;margin-bottom:12px}.tabs button{flex:1}
+.checks{display:flex;flex-wrap:wrap;gap:8px 16px}.checks label{display:flex;align-items:center;gap:8px;font-weight:500;margin:0}.checks input{width:auto;min-height:0}
+.muted{color:var(--mute)}.mt{margin-top:14px}
+footer{padding:20px 0 40px;color:var(--mute);font-size:.85rem}
+@media (max-width:560px){h1{font-size:1.4rem}.who{display:none}main{padding-top:16px}}
