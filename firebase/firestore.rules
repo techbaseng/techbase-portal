@@ -1,0 +1,157 @@
+rules_version = '2';
+
+// Techbase STEM Programme Portal - Phase 2 rules.
+// Spark plan, no Cloud Functions. Roles live in users/{uid}.role and can only be
+// changed by an active admin. Staff join by claiming an invite made for their
+// verified email address. Nothing is ever hard-deleted from the client.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ---------- helpers ----------
+    function signedIn() { return request.auth != null; }
+    function userPath(uid) { return /databases/$(database)/documents/users/$(uid); }
+    function hasProfile() { return signedIn() && exists(userPath(request.auth.uid)); }
+    function me() { return get(userPath(request.auth.uid)).data; }
+    function isActive() { return hasProfile() && me().active == true; }
+    function isAdmin() { return isActive() && me().role == 'admin'; }
+    function mySchools() { return me().get('schoolIds', []); }
+    function inSchool(schoolId) { return isActive() && schoolId in mySchools(); }
+    function verifiedEmail() {
+      return signedIn() && request.auth.token.email_verified == true
+        && request.auth.token.email != null;
+    }
+    function myEmail() { return request.auth.token.email.lower(); }
+    function validRole(r) { return r in ['admin', 'principal', 'bursar', 'instructor', 'student']; }
+    function okText(v, max) { return v is string && v.size() > 0 && v.size() <= max; }
+    function optText(v, max) { return v is string && v.size() <= max; }
+
+    // ---------- users ----------
+    match /users/{uid} {
+      allow get: if signedIn() && (request.auth.uid == uid || isAdmin());
+      allow list: if isAdmin();
+
+      // Claim: a verified user creates their own profile from an invite for their email.
+      allow create: if verifiedEmail()
+        && request.auth.uid == uid
+        && exists(/databases/$(database)/documents/invites/$(myEmail()))
+        && request.resource.data.keys().hasOnly(
+             ['name', 'email', 'role', 'schoolIds', 'campusIds', 'active', 'createdAt'])
+        && request.resource.data.keys().hasAll(
+             ['name', 'email', 'role', 'schoolIds', 'campusIds', 'active', 'createdAt'])
+        && okText(request.resource.data.name, 120)
+        && request.resource.data.email == myEmail()
+        && request.resource.data.role == get(/databases/$(database)/documents/invites/$(myEmail())).data.role
+        && request.resource.data.schoolIds == get(/databases/$(database)/documents/invites/$(myEmail())).data.schoolIds
+        && request.resource.data.campusIds == get(/databases/$(database)/documents/invites/$(myEmail())).data.campusIds
+        && request.resource.data.active == true
+        && request.resource.data.createdAt == request.time;
+
+      // Admin edits staff (never their own role or active flag). A user may change only their own name.
+      allow update: if
+        (isAdmin()
+          && request.resource.data.diff(resource.data).affectedKeys()
+               .hasOnly(['name', 'role', 'schoolIds', 'campusIds', 'active'])
+          && validRole(request.resource.data.role)
+          && okText(request.resource.data.name, 120)
+          && (request.auth.uid != uid
+              || (request.resource.data.role == resource.data.role
+                  && request.resource.data.active == resource.data.active)))
+        || (signedIn() && request.auth.uid == uid && isActive()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name'])
+          && okText(request.resource.data.name, 120));
+
+      allow delete: if false;
+    }
+
+    // ---------- invites (document id = lowercase email) ----------
+    match /invites/{email} {
+      allow get: if isAdmin()
+        || (verifiedEmail() && myEmail() == email);
+      allow list: if isAdmin();
+      allow create, update: if isAdmin()
+        && email == email.lower()
+        && request.resource.data.keys().hasOnly(['role', 'schoolIds', 'campusIds', 'createdAt', 'createdBy'])
+        && request.resource.data.keys().hasAll(['role', 'schoolIds', 'campusIds', 'createdAt', 'createdBy'])
+        && validRole(request.resource.data.role)
+        && request.resource.data.schoolIds is list
+        && request.resource.data.campusIds is list
+        && request.resource.data.schoolIds.size() <= 20
+        && request.resource.data.campusIds.size() <= 40
+        && request.resource.data.createdBy == request.auth.uid;
+      // The invitee removes the invite in the same batch that creates their profile.
+      allow delete: if isAdmin()
+        || (verifiedEmail() && myEmail() == email
+            && existsAfter(userPath(request.auth.uid))
+            && getAfter(userPath(request.auth.uid)).data.role == resource.data.role);
+    }
+
+    // ---------- schools ----------
+    match /schools/{schoolId} {
+      allow get: if isAdmin() || inSchool(schoolId);
+      allow list: if isAdmin();
+      allow create: if isAdmin()
+        && request.resource.data.keys().hasOnly(
+             ['name', 'shortName', 'address', 'contactName', 'contactPhone', 'active', 'createdAt'])
+        && request.resource.data.keys().hasAll(['name', 'active', 'createdAt'])
+        && okText(request.resource.data.name, 120)
+        && optText(request.resource.data.get('shortName', ''), 30)
+        && optText(request.resource.data.get('address', ''), 240)
+        && optText(request.resource.data.get('contactName', ''), 120)
+        && optText(request.resource.data.get('contactPhone', ''), 30)
+        && request.resource.data.active is bool
+        && request.resource.data.createdAt == request.time;
+      allow update: if isAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys()
+             .hasOnly(['name', 'shortName', 'address', 'contactName', 'contactPhone', 'active'])
+        && okText(request.resource.data.name, 120)
+        && optText(request.resource.data.get('shortName', ''), 30)
+        && optText(request.resource.data.get('address', ''), 240)
+        && optText(request.resource.data.get('contactName', ''), 120)
+        && optText(request.resource.data.get('contactPhone', ''), 30)
+        && request.resource.data.active is bool;
+      allow delete: if false;
+    }
+
+    // ---------- campuses ----------
+    match /campuses/{campusId} {
+      allow get: if isAdmin() || inSchool(resource.data.schoolId);
+      allow list: if isAdmin()
+        || (isActive() && resource.data.schoolId in mySchools());
+      allow create: if isAdmin()
+        && request.resource.data.keys().hasOnly(['schoolId', 'name', 'address', 'active', 'createdAt'])
+        && request.resource.data.keys().hasAll(['schoolId', 'name', 'active', 'createdAt'])
+        && request.resource.data.schoolId is string
+        && exists(/databases/$(database)/documents/schools/$(request.resource.data.schoolId))
+        && okText(request.resource.data.name, 120)
+        && optText(request.resource.data.get('address', ''), 240)
+        && request.resource.data.active is bool
+        && request.resource.data.createdAt == request.time;
+      allow update: if isAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'address', 'active'])
+        && okText(request.resource.data.name, 120)
+        && optText(request.resource.data.get('address', ''), 240)
+        && request.resource.data.active is bool;
+      allow delete: if false;
+    }
+
+    // ---------- audit log (append-only) ----------
+    match /auditLogs/{id} {
+      allow read: if isAdmin();
+      allow create: if isAdmin()
+        && request.resource.data.keys().hasOnly(['actorUid', 'actorName', 'action', 'targetType', 'targetId', 'summary', 'at'])
+        && request.resource.data.keys().hasAll(['actorUid', 'action', 'targetType', 'targetId', 'summary', 'at'])
+        && request.resource.data.actorUid == request.auth.uid
+        && okText(request.resource.data.action, 60)
+        && okText(request.resource.data.targetType, 40)
+        && okText(request.resource.data.targetId, 200)
+        && optText(request.resource.data.summary, 300)
+        && request.resource.data.at == request.time;
+      allow update, delete: if false;
+    }
+
+    // Everything else is closed.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
