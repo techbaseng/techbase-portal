@@ -22,6 +22,7 @@ export function friendly(e: unknown): string {
     'need-school': 'Choose at least one school.',
     'permission-denied': 'You do not have permission to do that.',
   };
+  if (!code && e instanceof Error && e.message && e.message.length < 200) return e.message;
   return map[code] ?? 'Something went wrong. Please try again.';
 }
 

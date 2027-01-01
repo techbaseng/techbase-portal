@@ -149,6 +149,68 @@ service cloud.firestore {
       allow update, delete: if false;
     }
 
+    // ---------- students ----------
+    // Document id is the permanent student number, e.g. TB-000123. Students are never deleted;
+    // they are marked as left. Only administrators write. Staff read only their own school or campuses.
+    function validClass(c) {
+      return c in ['Primary 1', 'Primary 2', 'Primary 3', 'Primary 4', 'Primary 5', 'Primary 6',
+                   'JSS1', 'JSS2', 'JSS3', 'SS1', 'SS2', 'SS3'];
+    }
+    function campusOf(id) { return get(/databases/$(database)/documents/campuses/$(id)).data; }
+    match /students/{studentNo} {
+      allow read: if isAdmin()
+        || (isActive() && me().role in ['principal', 'bursar'] && resource.data.schoolId in mySchools())
+        || (isActive() && me().role == 'instructor' && resource.data.campusId in me().get('campusIds', []));
+      allow create: if isAdmin()
+        && studentNo.matches('^TB-[0-9]{6}$')
+        && request.resource.data.keys().hasOnly(
+             ['studentNo', 'schoolId', 'campusId', 'firstName', 'lastName', 'className', 'status', 'source', 'createdAt'])
+        && request.resource.data.keys().hasAll(
+             ['studentNo', 'schoolId', 'campusId', 'firstName', 'lastName', 'className', 'status', 'createdAt'])
+        && request.resource.data.studentNo == studentNo
+        && campusOf(request.resource.data.campusId).schoolId == request.resource.data.schoolId
+        && okText(request.resource.data.lastName, 80)
+        && optText(request.resource.data.firstName, 120)
+        && validClass(request.resource.data.className)
+        && request.resource.data.status == 'active'
+        && optText(request.resource.data.get('source', ''), 40)
+        && request.resource.data.createdAt == request.time;
+      allow update: if isAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys()
+             .hasOnly(['firstName', 'lastName', 'className', 'status', 'campusId'])
+        && campusOf(request.resource.data.campusId).schoolId == resource.data.schoolId
+        && okText(request.resource.data.lastName, 80)
+        && optText(request.resource.data.firstName, 120)
+        && validClass(request.resource.data.className)
+        && request.resource.data.status in ['active', 'left'];
+      allow delete: if false;
+    }
+
+    // Counter used to hand out the next student number.
+    match /counters/{name} {
+      allow read: if isAdmin();
+      allow create: if isAdmin() && name == 'students'
+        && request.resource.data.keys().hasOnly(['next']) && request.resource.data.next == 1;
+      allow update: if isAdmin() && name == 'students'
+        && request.resource.data.keys().hasOnly(['next'])
+        && request.resource.data.next is int
+        && request.resource.data.next > resource.data.next
+        && request.resource.data.next <= resource.data.next + 600;
+      allow delete: if false;
+    }
+
+    // Record of each spreadsheet import.
+    match /imports/{id} {
+      allow read: if isAdmin();
+      allow create: if isAdmin()
+        && request.resource.data.keys().hasOnly(['fileName', 'schoolId', 'campusId', 'total', 'added', 'skipped', 'createdBy', 'createdAt'])
+        && request.resource.data.keys().hasAll(['fileName', 'schoolId', 'campusId', 'total', 'added', 'skipped', 'createdBy', 'createdAt'])
+        && okText(request.resource.data.fileName, 200)
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.createdAt == request.time;
+      allow update, delete: if false;
+    }
+
     // Everything else is closed.
     match /{document=**} {
       allow read, write: if false;

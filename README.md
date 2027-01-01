@@ -4,7 +4,10 @@ Private-access portal for Techbase Consultant Services: schools, campuses, staff
 
 Live at https://portal.techbasengr.com.ng (after setup below). Public marketing site: https://techbasengr.com.ng.
 
-## Phase 2 (this version)
+## Phase 3: students and Excel import
+Students page (filter, search, add, edit, mark as left) and a spreadsheet import (.xlsx or .csv) with a preview that flags missing or unknown classes, one-word names and repeated names before anything is saved. Class labels like JS1, SSS2, Pry 4 are cleaned to JSS1, SS2, Primary 4. Students are never deleted. Only administrators change student records; principals, bursars and instructors can view their own school or campuses.
+
+## Phase 2
 Landing page, sign-in (email + password with email confirmation, or Google), invite-only access, roles, schools and campuses, staff invitations, administrator activity log.
 
 Design rules:
@@ -24,7 +27,9 @@ Design rules:
 | `campuses/{id}` | auto | schoolId, name, address, active |
 | `auditLogs/{id}` | auto | actor, action, target, summary, time |
 
-Planned next: students (permanent ID), terms, attendance by date, training reports, fee settings, invoices (rate frozen when issued), payments, import history.
+Added in Phase 3: `students/{TB-000123}` (permanent number as the document id; school, campus, class, status; names and class only, nothing else), `counters/students` (next number), `imports/{id}` (one record per spreadsheet import).
+
+Planned next: terms, attendance by date, training reports, fee settings, invoices (rate frozen when issued), payments, import history.
 
 ## Setup checklist (one time)
 1. **Firebase project** (console.firebase.google.com): add project `techbase-portal`, Analytics off, stay on the free Spark plan.
