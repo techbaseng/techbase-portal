@@ -17,3 +17,7 @@ export interface Invite { id: string; role: Role; schoolIds: string[]; campusIds
 export interface AuditEntry {
   id: string; actorName?: string; action: string; targetType: string; targetId: string; summary: string; at?: { toDate(): Date };
 }
+export interface Student {
+  studentNo: string; schoolId: string; campusId: string; firstName: string; lastName: string;
+  className: string; status: 'active' | 'left';
+}

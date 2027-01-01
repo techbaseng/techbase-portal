@@ -163,6 +163,84 @@ describe('roles cannot be escalated', () => {
   });
 });
 
+const stu = (over: Record<string, unknown> = {}) => ({
+  studentNo: 'TB-000001', schoolId: 's1', campusId: 'c1', firstName: 'Bola', lastName: 'Ade',
+  className: 'JSS1', status: 'active', createdAt: T, ...over,
+});
+
+describe('students', () => {
+  it('admin can add a student whose campus belongs to the school', async () => {
+    await assertSucceeds(setDoc(doc(asAdmin(), 'students/TB-000001'), stu()));
+  });
+  it('rejects a campus from another school, a bad class, a bad id and a mismatched number', async () => {
+    const db = asAdmin();
+    await assertFails(setDoc(doc(db, 'students/TB-000001'), stu({ campusId: 'c2' })));
+    await assertFails(setDoc(doc(db, 'students/TB-000001'), stu({ className: 'Year 9' })));
+    await assertFails(setDoc(doc(db, 'students/abc'), stu({ studentNo: 'abc' })));
+    await assertFails(setDoc(doc(db, 'students/TB-000002'), stu()));
+  });
+  it('cannot create the same student number twice', async () => {
+    const db = asAdmin();
+    await assertSucceeds(setDoc(doc(db, 'students/TB-000001'), stu()));
+    await assertFails(setDoc(doc(db, 'students/TB-000001'), stu({ firstName: 'Other' })));
+  });
+  it('admin can edit and mark left, never delete, never change the school or number', async () => {
+    const db = asAdmin();
+    await assertSucceeds(setDoc(doc(db, 'students/TB-000001'), stu()));
+    await assertSucceeds(updateDoc(doc(db, 'students/TB-000001'), { className: 'JSS2', status: 'left' }));
+    await assertFails(updateDoc(doc(db, 'students/TB-000001'), { schoolId: 's2' }));
+    await assertFails(updateDoc(doc(db, 'students/TB-000001'), { studentNo: 'TB-000009' }));
+    await assertFails(updateDoc(doc(db, 'students/TB-000001'), { campusId: 'c2' }));
+    await assertFails(deleteDoc(doc(db, 'students/TB-000001')));
+  });
+  it('principals read their own school only and cannot write', async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      const db = ctx.firestore();
+      await setDoc(doc(db, 'students/TB-000001'), { ...stu(), createdAt: new Date() });
+      await setDoc(doc(db, 'students/TB-000002'), { ...stu({ studentNo: 'TB-000002', schoolId: 's2', campusId: 'c2' }), createdAt: new Date() });
+    });
+    const db = asPat();
+    await assertSucceeds(getDoc(doc(db, 'students/TB-000001')));
+    await assertFails(getDoc(doc(db, 'students/TB-000002')));
+    await assertSucceeds(getDocs(query(collection(db, 'students'), where('schoolId', '==', 's1'))));
+    await assertFails(getDocs(query(collection(db, 'students'), where('schoolId', '==', 's2'))));
+    await assertFails(getDocs(collection(db, 'students')));
+    await assertFails(updateDoc(doc(db, 'students/TB-000001'), { className: 'JSS3' }));
+    await assertFails(setDoc(doc(db, 'students/TB-000003'), stu({ studentNo: 'TB-000003' })));
+  });
+  it('an instructor reads only students at their own campuses', async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      const db = ctx.firestore();
+      await setDoc(doc(db, 'users/ins1'), { name: 'Ins', email: 'ins@x.com', role: 'instructor', schoolIds: ['s1'], campusIds: ['c1'], active: true, createdAt: new Date() });
+      await setDoc(doc(db, 'campuses/c1b'), { schoolId: 's1', name: 'Other campus', active: true, createdAt: new Date() });
+      await setDoc(doc(db, 'students/TB-000001'), { ...stu(), createdAt: new Date() });
+      await setDoc(doc(db, 'students/TB-000004'), { ...stu({ studentNo: 'TB-000004', campusId: 'c1b' }), createdAt: new Date() });
+    });
+    const db = env.authenticatedContext('ins1', { email: 'ins@x.com', email_verified: true }).firestore();
+    await assertSucceeds(getDoc(doc(db, 'students/TB-000001')));
+    await assertFails(getDoc(doc(db, 'students/TB-000004')));
+    await assertSucceeds(getDocs(query(collection(db, 'students'), where('campusId', '==', 'c1'))));
+  });
+});
+
+describe('student number counter and import records', () => {
+  it('counter starts at 1 and only ever goes up, in steps of at most 600', async () => {
+    const db = asAdmin();
+    await assertSucceeds(setDoc(doc(db, 'counters/students'), { next: 1 }));
+    await assertSucceeds(updateDoc(doc(db, 'counters/students'), { next: 201 }));
+    await assertFails(updateDoc(doc(db, 'counters/students'), { next: 5 }));
+    await assertFails(updateDoc(doc(db, 'counters/students'), { next: 5000 }));
+    await assertFails(setDoc(doc(db, 'counters/other'), { next: 1 }));
+    await assertFails(getDoc(doc(asPat(), 'counters/students')));
+  });
+  it('import records are append-only and admin-only', async () => {
+    const rec = { fileName: 'a.xlsx', schoolId: 's1', campusId: 'c1', total: 10, added: 9, skipped: 1, createdBy: 'admin1', createdAt: T };
+    await assertSucceeds(setDoc(doc(asAdmin(), 'imports/i1'), rec));
+    await assertFails(updateDoc(doc(asAdmin(), 'imports/i1'), { added: 10 }));
+    await assertFails(setDoc(doc(asPat(), 'imports/i2'), { ...rec, createdBy: 'pat1' }));
+  });
+});
+
 describe('audit log', () => {
   const entry = { actorUid: 'admin1', actorName: 'Admin', action: 'school.create', targetType: 'school', targetId: 's1', summary: 'Added', at: T };
   it('admin can append but never edit or delete', async () => {
