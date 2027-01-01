@@ -241,6 +241,151 @@ describe('student number counter and import records', () => {
   });
 });
 
+const term = { label: '2026/27 1st term', session: '2026/2027', term: 1, weeks: 10, createdAt: T };
+const seedTerm = () => env.withSecurityRulesDisabled(async (ctx) => {
+  await setDoc(doc(ctx.firestore(), 'terms/t1'), { ...term, createdAt: new Date() });
+});
+const seedInstructor = () => env.withSecurityRulesDisabled(async (ctx) => {
+  await setDoc(doc(ctx.firestore(), 'users/ins1'), { name: 'Ins', email: 'ins@x.com', role: 'instructor', schoolIds: ['s1'], campusIds: ['c1'], active: true, createdAt: new Date() });
+});
+const asIns = () => env.authenticatedContext('ins1', { email: 'ins@x.com', email_verified: true }).firestore();
+const att = (over: Record<string, unknown> = {}) => ({
+  termId: 't1', schoolId: 's1', campusId: 'c1', className: 'JSS1', week: '03', marks: { 'TB-000001': true, 'TB-000002': false },
+  updatedBy: 'ins1', updatedAt: T, ...over,
+});
+
+describe('terms and school fee', () => {
+  it('admin creates terms; everyone active can read; nobody else writes', async () => {
+    await assertSucceeds(setDoc(doc(asAdmin(), 'terms/t1'), term));
+    await assertSucceeds(getDoc(doc(asPat(), 'terms/t1')));
+    await assertFails(setDoc(doc(asPat(), 'terms/t2'), term));
+    await assertFails(setDoc(doc(asAdmin(), 'terms/t3'), { ...term, term: 4 }));
+    await assertFails(deleteDoc(doc(asAdmin(), 'terms/t1')));
+  });
+  it('admin can set a fee per student on a school, a negative fee is refused', async () => {
+    await assertSucceeds(updateDoc(doc(asAdmin(), 'schools/s1'), { feePerStudent: 8000 }));
+    await assertFails(updateDoc(doc(asAdmin(), 'schools/s1'), { feePerStudent: -5 }));
+    await assertFails(updateDoc(doc(asPat(), 'schools/s1'), { feePerStudent: 1 }));
+  });
+});
+
+describe('attendance', () => {
+  beforeEach(async () => { await seedTerm(); await seedInstructor(); });
+  const id = 't1_c1_JSS1_w03';
+  it('an instructor marks their own campus, and can correct it later', async () => {
+    await assertSucceeds(setDoc(doc(asIns(), 'attendance/' + id), att()));
+    await assertSucceeds(setDoc(doc(asIns(), 'attendance/' + id), att({ marks: { 'TB-000001': false } })));
+  });
+  it('an instructor cannot mark another campus, or forge the document id', async () => {
+    await assertFails(setDoc(doc(asIns(), 'attendance/t1_c2_JSS1_w03'), att({ campusId: 'c2', schoolId: 's2' })));
+    await assertFails(setDoc(doc(asIns(), 'attendance/t1_c1_JSS2_w03'), att()));
+    await assertFails(setDoc(doc(asIns(), 'attendance/' + id), att({ updatedBy: 'admin1' })));
+    await assertFails(setDoc(doc(asIns(), 'attendance/' + id), att({ week: '3' })));
+  });
+  it('admin can mark any campus; principals can read but not write', async () => {
+    await assertSucceeds(setDoc(doc(asAdmin(), 'attendance/' + id), att({ updatedBy: 'admin1' })));
+    await assertSucceeds(getDoc(doc(asPat(), 'attendance/' + id)));
+    await assertFails(setDoc(doc(asPat(), 'attendance/t1_c1_JSS1_w04'), att({ week: '04', updatedBy: 'pat1' })));
+    await assertFails(deleteDoc(doc(asAdmin(), 'attendance/' + id)));
+  });
+  it('a term that does not exist is refused', async () => {
+    await assertFails(setDoc(doc(asIns(), 'attendance/nope_c1_JSS1_w03'), att({ termId: 'nope' })));
+  });
+  it('an instructor reads only their own campus', async () => {
+    await assertSucceeds(setDoc(doc(asAdmin(), 'attendance/' + id), att({ updatedBy: 'admin1' })));
+    await assertSucceeds(getDocs(query(collection(asIns(), 'attendance'), where('campusId', '==', 'c1'))));
+    await assertFails(getDocs(query(collection(asIns(), 'attendance'), where('campusId', '==', 'c2'))));
+  });
+});
+
+describe('training reports', () => {
+  beforeEach(seedInstructor);
+  const rep = (over: Record<string, unknown> = {}) => ({
+    schoolId: 's1', campusId: 'c1', project: 'Scratch: animate a name', status: 'Done', instructorName: 'Ins', date: '2026-10-12', createdBy: 'ins1', createdAt: T, ...over,
+  });
+  it('an instructor files a report for their campus and edits their own', async () => {
+    await assertSucceeds(setDoc(doc(asIns(), 'reports/r1'), rep()));
+    await assertSucceeds(updateDoc(doc(asIns(), 'reports/r1'), { status: 'In progress' }));
+    await assertFails(updateDoc(doc(asIns(), 'reports/r1'), { campusId: 'c2' }));
+    await assertFails(deleteDoc(doc(asIns(), 'reports/r1')));
+  });
+  it('refuses a bad date, a bad status, another campus and a forged author', async () => {
+    await assertFails(setDoc(doc(asIns(), 'reports/r2'), rep({ date: '12/10/2026' })));
+    await assertFails(setDoc(doc(asIns(), 'reports/r2'), rep({ status: 'Finished' })));
+    await assertFails(setDoc(doc(asIns(), 'reports/r2'), rep({ campusId: 'c2', schoolId: 's2' })));
+    await assertFails(setDoc(doc(asIns(), 'reports/r2'), rep({ createdBy: 'admin1' })));
+  });
+  it('a principal reads but cannot write; admin can write anywhere', async () => {
+    await assertSucceeds(setDoc(doc(asAdmin(), 'reports/r3'), rep({ createdBy: 'admin1' })));
+    await assertSucceeds(getDoc(doc(asPat(), 'reports/r3')));
+    await assertFails(setDoc(doc(asPat(), 'reports/r4'), rep({ createdBy: 'pat1' })));
+  });
+});
+
+describe('invoices and payments', () => {
+  beforeEach(seedTerm);
+  const inv = (over: Record<string, unknown> = {}) => ({
+    invoiceNo: '00002010', schoolId: 's1', campusId: 'c1', termId: 't1', issuedOn: '2027-01-05', studentCount: 61, rate: 8000,
+    broughtForward: 88000, amount: 488000, status: 'open', createdBy: 'admin1', createdAt: T, ...over,
+  });
+  it('admin issues an invoice whose amount equals students times rate', async () => {
+    await assertSucceeds(setDoc(doc(asAdmin(), 'invoices/00002010'), inv()));
+  });
+  it('refuses a wrong total, a mismatched id, a wrong campus or a non-admin', async () => {
+    await assertFails(setDoc(doc(asAdmin(), 'invoices/00002010'), inv({ amount: 100 })));
+    await assertFails(setDoc(doc(asAdmin(), 'invoices/00002011'), inv()));
+    await assertFails(setDoc(doc(asAdmin(), 'invoices/00002010'), inv({ campusId: 'c2' })));
+    await assertFails(setDoc(doc(asPat(), 'invoices/00002010'), inv({ createdBy: 'pat1' })));
+  });
+  it('an invoice can be cancelled once but its figures never change', async () => {
+    await assertSucceeds(setDoc(doc(asAdmin(), 'invoices/00002010'), inv()));
+    await assertFails(updateDoc(doc(asAdmin(), 'invoices/00002010'), { rate: 1 }));
+    await assertFails(updateDoc(doc(asAdmin(), 'invoices/00002010'), { amount: 1 }));
+    await assertSucceeds(updateDoc(doc(asAdmin(), 'invoices/00002010'), { status: 'cancelled' }));
+    await assertFails(updateDoc(doc(asAdmin(), 'invoices/00002010'), { status: 'open' }));
+    await assertFails(deleteDoc(doc(asAdmin(), 'invoices/00002010')));
+  });
+  it('a principal reads their own school invoices only', async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), 'invoices/00002010'), { ...inv(), createdAt: new Date() });
+      await setDoc(doc(ctx.firestore(), 'invoices/00002011'), { ...inv({ invoiceNo: '00002011', schoolId: 's2', campusId: 'c2' }), createdAt: new Date() });
+    });
+    await assertSucceeds(getDoc(doc(asPat(), 'invoices/00002010')));
+    await assertFails(getDoc(doc(asPat(), 'invoices/00002011')));
+    await assertSucceeds(getDocs(query(collection(asPat(), 'invoices'), where('schoolId', '==', 's1'))));
+  });
+  const pay = (over: Record<string, unknown> = {}) => ({
+    invoiceId: '00002010', schoolId: 's1', campusId: 'c1', amount: 100000, paidOn: '2027-01-10', method: 'Bank transfer', voided: false, createdBy: 'admin1', createdAt: T, ...over,
+  });
+  it('admin records a payment against an invoice and may void it, never edit or delete', async () => {
+    await assertSucceeds(setDoc(doc(asAdmin(), 'invoices/00002010'), inv()));
+    await assertSucceeds(setDoc(doc(asAdmin(), 'payments/p1'), pay()));
+    await assertFails(updateDoc(doc(asAdmin(), 'payments/p1'), { amount: 5 }));
+    await assertFails(updateDoc(doc(asAdmin(), 'payments/p1'), { voided: true }));
+    await assertSucceeds(updateDoc(doc(asAdmin(), 'payments/p1'), { voided: true, voidReason: 'Entered twice' }));
+    await assertFails(updateDoc(doc(asAdmin(), 'payments/p1'), { voided: false, voidReason: 'x' }));
+    await assertFails(deleteDoc(doc(asAdmin(), 'payments/p1')));
+  });
+  it('refuses payments for a missing invoice, another school, zero amount or by a non-admin', async () => {
+    await assertSucceeds(setDoc(doc(asAdmin(), 'invoices/00002010'), inv()));
+    await assertFails(setDoc(doc(asAdmin(), 'payments/p2'), pay({ invoiceId: '00009999' })));
+    await assertFails(setDoc(doc(asAdmin(), 'payments/p2'), pay({ schoolId: 's2', campusId: 'c2' })));
+    await assertFails(setDoc(doc(asAdmin(), 'payments/p2'), pay({ amount: 0 })));
+    await assertFails(setDoc(doc(asPat(), 'payments/p2'), pay({ createdBy: 'pat1' })));
+  });
+  it('invoice counter can start anywhere (to continue existing numbers) and only go up', async () => {
+    await assertSucceeds(setDoc(doc(asAdmin(), 'counters/invoices'), { next: 2010 }));
+    await assertSucceeds(updateDoc(doc(asAdmin(), 'counters/invoices'), { next: 2011 }));
+    await assertFails(updateDoc(doc(asAdmin(), 'counters/invoices'), { next: 2000 }));
+  });
+  it('billing details are admin-write, staff-read', async () => {
+    const b = { address: 'Lagos', phones: '0812', email: 'a@x.com', accounts: [{ bank: 'WEMA', number: '1', name: 'T' }], updatedAt: T };
+    await assertSucceeds(setDoc(doc(asAdmin(), 'settings/billing'), b));
+    await assertSucceeds(getDoc(doc(asPat(), 'settings/billing')));
+    await assertFails(setDoc(doc(asPat(), 'settings/billing'), b));
+  });
+});
+
 describe('audit log', () => {
   const entry = { actorUid: 'admin1', actorName: 'Admin', action: 'school.create', targetType: 'school', targetId: 's1', summary: 'Added', at: T };
   it('admin can append but never edit or delete', async () => {

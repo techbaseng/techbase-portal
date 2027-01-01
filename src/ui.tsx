@@ -1,7 +1,12 @@
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 
-export const Brand = () => <Link className="brand" to="/"><b>TECH</b>BASE <span className="muted" style={{ fontWeight: 600 }}>STEM Portal</span></Link>;
+export const Brand = () => (
+  <Link className="brand" to="/" aria-label="Techbase STEM Portal home">
+    <img src="/img/logo-mark.webp" width="42" height="42" alt="" />
+    <span className="brand-text"><b><i>Tech</i>base</b><small>STEM Portal</small></span>
+  </Link>
+);
 
 export function Msg({ kind, children }: { kind: 'err' | 'ok' | 'info'; children: ReactNode }) {
   return <div className={'msg ' + kind} role={kind === 'err' ? 'alert' : 'status'}>{children}</div>;

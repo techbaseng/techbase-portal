@@ -19,6 +19,7 @@ function Landing() {
         <Link className="btn" to={user ? '/app' : '/login'}>{user ? 'Open portal' : 'Sign in'}</Link></div></header>
       <main><div className="wrap">
         <section className="hero">
+          <span className="eyebrow">For schools and instructors</span>
           <h1>Run your STEM classes in one place.</h1>
           <p>The Techbase portal helps schools, instructors and administrators keep student lists, attendance, training reports and fee records together, simply and safely.</p>
           <div className="row mt"><Link className="btn" to="/login">Sign in</Link></div>
@@ -54,7 +55,7 @@ function Login() {
   return (
     <>
       <header className="top"><div className="wrap"><Brand /></div></header>
-      <main><div className="wrap"><div className="center card">
+      <main><div className="wrap"><div className="center card form-card">
         <h1>{mode === 'in' ? 'Sign in' : 'Create your account'}</h1>
         {!configured && <Msg kind="err">This portal is not connected to its database yet.</Msg>}
         <div className="tabs">
@@ -85,7 +86,7 @@ function Screen({ children }: { children: ReactNode }) {
     <>
       <header className="top"><div className="wrap"><Brand /><span className="sp" /><span className="who">{user?.email}</span>
         <button className="ghost small" onClick={() => void logout()}>Sign out</button></div></header>
-      <main><div className="wrap"><div className="center card">{children}</div></div></main>
+      <main><div className="wrap"><div className="center card form-card">{children}</div></div></main>
     </>
   );
 }
