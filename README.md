@@ -9,6 +9,7 @@ A **school** has one or many **campuses**. Students, attendance, training report
 - **One location** (e.g. Titilope Nursery and Primary School): adding the school also creates its single campus, with the address, contact person and phone you type.
 - **Several campuses** (e.g. Baptist Model High Schools: Ikola, Ijegun, Isolo): add the school, then add each campus with its own address, contact person and phone.
 - Open a school (Schools > the school card) to edit details. Every edit screen says what is being edited ("Editing campus: Ikola") and every box has a label.
+- **Delete students** (administrator only): Students page > Delete on one student, or Schools > the school > a campus > "Delete all students and records…" (type the campus name to confirm). That clears the campus's students, attendance records and training reports so the campus or school can then be deleted. Invoices and payments can never be deleted. Use "Mark as left" for real children who simply left.
 - **Delete** (administrator only) is allowed for a campus or school only when nothing is attached (no students, attendance, reports, invoices, payments, staff or waiting invites). Otherwise the app explains what is attached and suggests **Switch off**.
 - **Principals and bursars**: by default they see the whole school. In Staff, tick particular campuses to limit someone to them (for example one principal per BMHS campus). Instructors always work per campus.
 - After merging, paste the updated `firebase/firestore.rules` into Firebase console > Firestore Database > Rules and press Publish.

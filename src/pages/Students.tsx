@@ -12,6 +12,7 @@ import type { Campus, Profile, Student } from '../types';
 
 function Row({ s, campusName, admin, campuses, profile, onDone }: { s: Student; campusName: string; admin: boolean; campuses: Campus[]; profile: Profile; onDone: () => void }) {
   const [editing, setEditing] = useState(false);
+  const [asking, setAsking] = useState(false);
   const [f, setF] = useState({ firstName: s.firstName, lastName: s.lastName, className: s.className, campusId: s.campusId });
   const a = useAction();
   const save = (patch: Record<string, unknown>, summary: string) => a.run(async () => {
@@ -21,6 +22,12 @@ function Row({ s, campusName, admin, campuses, profile, onDone }: { s: Student; 
     await b.commit(); setEditing(false); onDone();
   });
   const full = `${s.lastName} ${s.firstName}`.trim();
+  const remove = () => a.run(async () => {
+    const b = writeBatch(db);
+    b.delete(doc(db, 'students', s.studentNo));
+    audit(b, profile, 'student.delete', 'student', s.studentNo, `Deleted student ${s.studentNo} (${full})`);
+    await b.commit(); onDone();
+  });
   if (editing) {
     return (
       <div style={{ display: 'block' }}>
@@ -44,6 +51,13 @@ function Row({ s, campusName, admin, campuses, profile, onDone }: { s: Student; 
       {s.status === 'left' && <span className="tag off">Left</span>}
       {admin && <button className="ghost small" onClick={() => setEditing(true)}>Edit</button>}
       {admin && <button className="ghost small" disabled={a.busy} onClick={() => void save({ status: s.status === 'active' ? 'left' : 'active' }, `Marked ${s.studentNo} as ${s.status === 'active' ? 'left' : 'active'}`)}>{s.status === 'active' ? 'Mark as left' : 'Mark as active'}</button>}
+      {admin && <button className="ghost small danger-text" onClick={() => setAsking(true)}>Delete</button>}
+      {asking && (
+        <div className="confirm" role="alertdialog" style={{ flexBasis: '100%' }}>
+          <p>Delete {full} ({s.studentNo}) for good? This cannot be undone. If the child just left, use “Mark as left” instead.</p>
+          <div className="btns"><button className="danger" disabled={a.busy} onClick={() => void remove()}>{a.busy ? 'Deleting…' : 'Yes, delete student'}</button><button className="ghost" onClick={() => setAsking(false)}>Keep</button></div>
+        </div>
+      )}
       {a.error && <Msg kind="err">{a.error}</Msg>}
     </div>
   );
