@@ -29,7 +29,7 @@ export const query = (c: any, ...cs: any[]) => ({ ...c, cs });
 export const getDocs = async (q: any) => {
   const prefix = q.path + '/';
   let rows = [...store.entries()].filter(([k]) => k.startsWith(prefix) && !k.slice(prefix.length).includes('/'));
-  for (const c of q.cs ?? []) if (c.t === 'where') rows = rows.filter(([, d]) => (c.op === '==' ? d[c.f] === c.v : c.op === 'in' ? c.v.includes(d[c.f]) : true));
+  for (const c of q.cs ?? []) if (c.t === 'where') rows = rows.filter(([, d]) => (c.op === '==' ? d[c.f] === c.v : c.op === 'in' ? c.v.includes(d[c.f]) : c.op === 'array-contains' ? (d[c.f] ?? []).includes(c.v) : true));
   const ord = (q.cs ?? []).find((c: any) => c.t === 'order');
   if (ord) rows.sort((a, b) => String(a[1][ord.f]?.toDate?.() ?? a[1][ord.f]).localeCompare(String(b[1][ord.f]?.toDate?.() ?? b[1][ord.f])) * (ord.dir === 'desc' ? -1 : 1));
   const lim = (q.cs ?? []).find((c: any) => c.t === 'limit'); if (lim) rows = rows.slice(0, lim.n);

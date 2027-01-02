@@ -69,9 +69,29 @@ describe('schools and campuses', () => {
   it('admin cannot attach a campus to a school that does not exist', async () => {
     await assertFails(setDoc(doc(asAdmin(), 'campuses/cx'), { schoolId: 'nope', name: 'X', active: true, createdAt: T }));
   });
-  it('admin cannot delete schools or campuses', async () => {
-    await assertFails(deleteDoc(doc(asAdmin(), 'schools/s1')));
-    await assertFails(deleteDoc(doc(asAdmin(), 'campuses/c1')));
+  it('admin can delete a school and a campus; nobody else can', async () => {
+    await assertFails(deleteDoc(doc(asPat(), 'campuses/c1')));
+    await assertFails(deleteDoc(doc(asPat(), 'schools/s1')));
+    await assertFails(deleteDoc(doc(anon(), 'campuses/c1')));
+    await assertSucceeds(deleteDoc(doc(asAdmin(), 'campuses/c1')));
+    await assertSucceeds(deleteDoc(doc(asAdmin(), 'schools/s1')));
+  });
+  it('a campus can have its own contact person and phone, and they can be edited', async () => {
+    const db = asAdmin();
+    await assertSucceeds(updateDoc(doc(db, 'campuses/c1'), { contactName: 'Mrs Ade', contactPhone: '0801 234 5678', address: '1 Road' }));
+    await assertFails(updateDoc(doc(db, 'campuses/c1'), { contactPhone: 'x'.repeat(31) }));
+    await assertFails(updateDoc(doc(db, 'campuses/c1'), { schoolId: 's2' }));
+    await assertFails(updateDoc(doc(asPat(), 'campuses/c1'), { contactName: 'Pat' }));
+  });
+  it('a school and its first campus can be created together in one save', async () => {
+    const db = asAdmin();
+    const b = writeBatch(db);
+    b.set(doc(db, 'schools/s7'), { name: 'Titilope Nursery and Primary School', active: true, createdAt: T });
+    b.set(doc(db, 'campuses/c7'), { schoolId: 's7', name: 'Main campus', address: '5 Street', contactName: 'Head', contactPhone: '0800', active: true, createdAt: T });
+    await assertSucceeds(b.commit());
+    const b2 = writeBatch(db);
+    b2.set(doc(db, 'campuses/c8'), { schoolId: 'ghost', name: 'Nowhere', active: true, createdAt: T });
+    await assertFails(b2.commit());
   });
   it('a principal cannot create or edit schools', async () => {
     await assertFails(setDoc(doc(asPat(), 'schools/s9'), { name: 'S9', active: true, createdAt: T }));
@@ -399,5 +419,37 @@ describe('audit log', () => {
   it('non-admins cannot write or read it', async () => {
     await assertFails(setDoc(doc(asPat(), 'auditLogs/a3'), { ...entry, actorUid: 'pat1' }));
     await assertFails(getDocs(collection(asPat(), 'auditLogs')));
+  });
+});
+
+
+describe('principals and bursars tied to particular campuses', () => {
+  const stuIn = (no: string, campusId: string) => ({
+    studentNo: no, schoolId: 's1', campusId, firstName: 'A', lastName: 'B', className: 'JSS1', status: 'active', createdAt: new Date(),
+  });
+  beforeEach(async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      const db = ctx.firestore();
+      await setDoc(doc(db, 'campuses/c1b'), { schoolId: 's1', name: 'Campus 1B', active: true, createdAt: new Date() });
+      await setDoc(doc(db, 'users/bur1'), { name: 'Bee', email: 'bee@x.com', role: 'bursar', schoolIds: ['s1'], campusIds: ['c1b'], active: true, createdAt: new Date() });
+      await setDoc(doc(db, 'students/TB-000010'), stuIn('TB-000010', 'c1'));
+      await setDoc(doc(db, 'students/TB-000011'), stuIn('TB-000011', 'c1b'));
+      await setDoc(doc(db, 'invoices/00002001'), { schoolId: 's1', campusId: 'c1', termId: 't1', amount: 1, status: 'open' });
+      await setDoc(doc(db, 'invoices/00002002'), { schoolId: 's1', campusId: 'c1b', termId: 't1', amount: 1, status: 'open' });
+    });
+  });
+  const asBur = () => env.authenticatedContext('bur1', { email: 'bee@x.com', email_verified: true }).firestore();
+  it('with no campuses ticked, a principal sees the whole school', async () => {
+    await assertSucceeds(getDoc(doc(asPat(), 'students/TB-000010')));
+    await assertSucceeds(getDoc(doc(asPat(), 'students/TB-000011')));
+    await assertSucceeds(getDocs(query(collection(asPat(), 'students'), where('schoolId', '==', 's1'))));
+  });
+  it('with campuses ticked, they see only those campuses', async () => {
+    await assertSucceeds(getDoc(doc(asBur(), 'students/TB-000011')));
+    await assertFails(getDoc(doc(asBur(), 'students/TB-000010')));
+    await assertSucceeds(getDocs(query(collection(asBur(), 'students'), where('campusId', '==', 'c1b'))));
+    await assertFails(getDocs(query(collection(asBur(), 'students'), where('schoolId', '==', 's1'))));
+    await assertSucceeds(getDoc(doc(asBur(), 'invoices/00002002')));
+    await assertFails(getDoc(doc(asBur(), 'invoices/00002001')));
   });
 });

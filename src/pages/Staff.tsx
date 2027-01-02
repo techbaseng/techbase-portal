@@ -20,11 +20,12 @@ function AccessPicker({ role, schools, campuses, schoolIds, campusIds, onChange 
         <label key={s.id}><input type="checkbox" checked={schoolIds.includes(s.id)}
           onChange={() => { const ns = toggle(schoolIds, s.id); onChange(ns, campusIds.filter((cid) => ns.includes(campuses.find((c) => c.id === cid)?.schoolId ?? ''))); }} />{s.name}</label>
       ))}{schools.length === 0 && <span className="muted">Add a school first.</span>}</div>
-      {(role === 'instructor') && schoolIds.length > 0 && (
+      {role !== 'student' && schoolIds.length > 0 && (
         <>
-          <label>Campuses they teach at</label>
+          <label>{role === 'instructor' ? 'Campuses they teach at' : 'Only these campuses (optional)'}</label>
+          {role !== 'instructor' && <p className="muted" style={{ margin: '0 0 .4rem' }}>Leave none ticked to give access to the whole school. Tick campuses to limit this person to them, for example one principal for one campus.</p>}
           <div className="checks">{campuses.filter((c) => schoolIds.includes(c.schoolId)).map((c) => (
-            <label key={c.id}><input type="checkbox" checked={campusIds.includes(c.id)} onChange={() => onChange(schoolIds, toggle(campusIds, c.id))} />{c.name}</label>
+            <label key={c.id}><input type="checkbox" checked={campusIds.includes(c.id)} onChange={() => onChange(schoolIds, toggle(campusIds, c.id))} />{schools.find((s) => s.id === c.schoolId)?.name} – {c.name}</label>
           ))}</div>
         </>
       )}
@@ -42,7 +43,7 @@ function Invite({ profile, schools, campuses, onDone }: { profile: Profile; scho
     void a.run(async () => {
       if (role !== 'admin' && schoolIds.length === 0) throw Object.assign(new Error('x'), { code: 'need-school' });
       const b = writeBatch(db);
-      b.set(doc(db, 'invites', id), { role, schoolIds: role === 'admin' ? [] : schoolIds, campusIds: role === 'instructor' ? campusIds : [], createdAt: serverTimestamp(), createdBy: profile.uid });
+      b.set(doc(db, 'invites', id), { role, schoolIds: role === 'admin' ? [] : schoolIds, campusIds: role === 'admin' ? [] : campusIds, createdAt: serverTimestamp(), createdBy: profile.uid });
       audit(b, profile, 'invite.create', 'invite', id, `Invited ${id} as ${ROLE_LABEL[role]}`);
       await b.commit(); setEmail(''); setSchoolIds([]); setCampusIds([]); onDone();
       return `Invite saved. Ask ${id} to open the portal and create an account with that exact email.`;
@@ -77,7 +78,8 @@ function PersonRow({ u, me, schools, campuses, onDone }: { u: Profile; me: Profi
     audit(b, me, 'user.update', 'user', u.uid, summary);
     await b.commit(); setEditing(false); onDone();
   });
-  const names = u.schoolIds.map((id) => schools.find((s) => s.id === id)?.name ?? '?').join(', ');
+  const names = [...u.schoolIds.map((id) => schools.find((s) => s.id === id)?.name ?? '?'),
+    ...u.campusIds.map((id) => campuses.find((c) => c.id === id)?.name ?? '?')].join(', ');
   return (
     <div style={{ display: 'block' }}>
       <div className="row">
@@ -91,7 +93,7 @@ function PersonRow({ u, me, schools, campuses, onDone }: { u: Profile; me: Profi
           <label>Role</label>
           <select value={role} onChange={(e) => setRole(e.target.value as Role)}>{ROLES.map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}</select>
           <AccessPicker role={role} schools={schools} campuses={campuses} schoolIds={schoolIds} campusIds={campusIds} onChange={(s, c) => { setSchoolIds(s); setCampusIds(c); }} />
-          <div className="row mt"><button disabled={a.busy} onClick={() => void save({ role, schoolIds: role === 'admin' ? [] : schoolIds, campusIds: role === 'instructor' ? campusIds : [] }, `Changed access for ${u.name} to ${ROLE_LABEL[role]}`)}>Save access</button></div>
+          <div className="row mt"><button disabled={a.busy} onClick={() => void save({ role, schoolIds: role === 'admin' ? [] : schoolIds, campusIds: role === 'admin' ? [] : campusIds }, `Changed access for ${u.name} to ${ROLE_LABEL[role]}`)}>Save access</button></div>
         </div>
       )}
       {a.error && <Msg kind="err">{a.error}</Msg>}

@@ -103,3 +103,30 @@ table.t td.c,table.t th.c{text-align:center}table.t td.n,table.t th.n{text-align
 .invoice .bank{margin-top:28px;font-size:.92rem;color:#384358}.invoice .bank b{color:#0e1525}
 .invoice .meta{display:grid;grid-template-columns:auto 1fr;gap:4px 16px;margin-top:10px;font-size:.95rem}
 @media print{header.top,footer,.noprint,nav{display:none!important}body{background:#fff}main{padding:0}.invoice{border:0;padding:0;max-width:none}.wrap{max-width:none;padding:0}}
+
+/* ---------- schools and campuses ---------- */
+.btns{display:flex;flex-wrap:wrap;gap:10px;margin-top:.9rem}.btns>*{flex:0 1 auto}
+.sgrid,.cgrid{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr))}
+.scard{display:block;background:var(--surface);border:1px solid var(--line);border-radius:var(--r-lg);padding:clamp(16px,2.4vw,22px);text-decoration:none;color:inherit;box-shadow:var(--shadow-sm);transition:border-color .15s,transform .15s}
+.scard:hover{border-color:var(--brand);transform:translateY(-2px)}
+.scard h2{font-size:var(--fs-lg);margin:0;overflow-wrap:anywhere}
+.scard .chips{margin:.6rem 0}.scard .mini{margin:0 0 .6rem;padding-left:1.1rem;color:var(--muted);font-size:var(--fs-sm)}
+.scard .more{font-weight:700;color:var(--brand-ink);font-size:var(--fs-sm)}
+.ccard{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-lg);padding:clamp(14px,2.2vw,20px);box-shadow:var(--shadow-sm);min-width:0}
+.ccard header{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:.4rem}.ccard h3{margin:0;font-size:var(--fs-md,1.1rem);overflow-wrap:anywhere}
+.kv{margin:.4rem 0 0}.kv>div{display:grid;grid-template-columns:8.5rem 1fr;gap:8px;padding:.5rem 0;border-top:1px solid var(--line)}.kv>div:first-child{border-top:0}
+.kv dt{color:var(--muted);font-size:var(--fs-sm);font-weight:600}.kv dd{margin:0;overflow-wrap:anywhere}.kv i{color:var(--muted)}
+.editing{display:flex;flex-direction:column;gap:2px;background:color-mix(in srgb,var(--brand) 11%,transparent);border-left:4px solid var(--brand);border-radius:var(--r-sm,8px);padding:.6rem .8rem;margin:.6rem 0 .2rem}
+.editing span{font-size:var(--fs-xs);font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--brand-ink)}.editing b{overflow-wrap:anywhere}
+.choice{border:1px solid var(--line);border-radius:var(--r-md,12px);padding:.4rem .8rem .8rem;margin:1rem 0 0}.choice legend{font-weight:600;font-size:var(--fs-sm);padding:0 .4rem}
+.choice label{display:flex;gap:12px;align-items:flex-start;border:1px solid var(--line);border-radius:var(--r-md,12px);padding:.7rem .8rem;margin:.5rem 0 0;font-weight:500;cursor:pointer}
+.choice label.on{border-color:var(--brand);background:color-mix(in srgb,var(--brand) 7%,transparent)}
+.choice input{width:auto;min-height:0;margin-top:.25rem}.choice small{display:block;color:var(--muted);font-weight:400}
+.confirm{border:1px solid var(--error);background:var(--err-bg);border-radius:var(--r-md,12px);padding:.8rem;margin-top:.8rem}.confirm p{margin:0}
+.danger-zone{border-color:color-mix(in srgb,var(--error) 40%,var(--line))}
+button.danger-text{color:var(--error);border-color:color-mix(in srgb,var(--error) 45%,var(--line))}
+@media (max-width:520px){
+  .kv>div{grid-template-columns:1fr;gap:0}
+  .btns>*{flex:1 1 100%}
+  .ccard .btns.row-3>*{flex:1 1 30%}
+}

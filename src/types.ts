@@ -12,7 +12,7 @@ export interface School {
   id: string; name: string; shortName?: string; address?: string;
   contactName?: string; contactPhone?: string; feePerStudent?: number; active: boolean;
 }
-export interface Campus { id: string; schoolId: string; name: string; address?: string; active: boolean }
+export interface Campus { id: string; schoolId: string; name: string; address?: string; contactName?: string; contactPhone?: string; active: boolean }
 export interface Invite { id: string; role: Role; schoolIds: string[]; campusIds: string[] }
 export interface AuditEntry {
   id: string; actorName?: string; action: string; targetType: string; targetId: string; summary: string; at?: { toDate(): Date };

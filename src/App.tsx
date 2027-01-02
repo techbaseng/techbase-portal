@@ -6,6 +6,7 @@ import { Brand, Msg, useAction } from './ui';
 import { ROLE_LABEL } from './types';
 import Dashboard from './pages/Dashboard';
 import Schools from './pages/Schools';
+import SchoolDetail from './pages/SchoolDetail';
 import Staff from './pages/Staff';
 import Activity from './pages/Activity';
 import Students from './pages/Students';
@@ -173,6 +174,7 @@ function Shell() {
         <Routes>
           <Route index element={<Dashboard profile={profile} />} />
           <Route path="schools" element={admin ? <Schools profile={profile} /> : <Navigate to="/app" replace />} />
+          <Route path="schools/:id" element={admin ? <SchoolDetail profile={profile} /> : <Navigate to="/app" replace />} />
           <Route path="students" element={<Students profile={profile} />} />
           <Route path="students/import" element={admin ? <ImportStudents profile={profile} /> : <Navigate to="/app/students" replace />} />
           <Route path="attendance" element={<Attendance profile={profile} />} />
