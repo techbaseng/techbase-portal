@@ -4,7 +4,8 @@ rules_version = '2';
 // Spark plan, no Cloud Functions. Roles live in users/{uid}.role and can only be
 // changed by an active admin. Staff join by claiming an invite made for their
 // verified email address. Only an admin can delete a school or a campus (the app
-// first checks that nothing is attached to it); everything else is switched off, not deleted.
+// first checks that nothing is attached to it); an administrator can also delete students, attendance and training reports (mistakes, test data).
+// Invoices, payments, users and audit entries can never be deleted.
 service cloud.firestore {
   match /databases/{database}/documents {
 
@@ -171,8 +172,8 @@ service cloud.firestore {
     }
 
     // ---------- students ----------
-    // Document id is the permanent student number, e.g. TB-000123. Students are never deleted;
-    // they are marked as left. Only administrators write. Staff read only their own school or campuses.
+    // Document id is the permanent student number, e.g. TB-000123. Students are normally marked as left;
+    // only an administrator can delete one (for mistakes and test imports). Only administrators write. Staff read only their own school or campuses.
     function validClass(c) {
       return c in ['Primary 1', 'Primary 2', 'Primary 3', 'Primary 4', 'Primary 5', 'Primary 6',
                    'JSS1', 'JSS2', 'JSS3', 'SS1', 'SS2', 'SS3'];
@@ -204,7 +205,7 @@ service cloud.firestore {
         && optText(request.resource.data.firstName, 120)
         && validClass(request.resource.data.className)
         && request.resource.data.status in ['active', 'left'];
-      allow delete: if false;
+      allow delete: if isAdmin();
     }
 
     // Counters used to hand out student numbers and invoice numbers.
@@ -294,7 +295,7 @@ service cloud.firestore {
       allow read: if isAdmin() || staffSees(resource.data.schoolId, resource.data.campusId) || staffOfCampus(resource.data.campusId);
       allow create: if canMark(request.resource.data) && okAttendance(id, request.resource.data);
       allow update: if canMark(resource.data) && okAttendance(id, request.resource.data);
-      allow delete: if false;
+      allow delete: if isAdmin();
     }
 
     // ---------- instructor training reports ----------
@@ -318,7 +319,7 @@ service cloud.firestore {
       allow update: if (isAdmin() || (resource.data.createdBy == request.auth.uid && staffOfCampus(resource.data.campusId)))
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['project', 'status', 'instructorName', 'date', 'note'])
         && okReport(request.resource.data);
-      allow delete: if false;
+      allow delete: if isAdmin();
     }
 
     // ---------- invoices and payments (records only, no online payment) ----------

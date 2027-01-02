@@ -4,7 +4,7 @@ import { collection, doc, serverTimestamp, writeBatch } from 'firebase/firestore
 import { db } from '../firebase';
 import { audit } from '../audit';
 import { useOrg } from '../data';
-import { joinWords, usesOf } from '../orgGuard';
+import { campusPeople, clearCampusPeople, joinWords, usesOf } from '../orgGuard';
 import { Msg, useAction } from '../ui';
 import { campusWord } from './Schools';
 import type { Campus, Profile, School } from '../types';
@@ -35,7 +35,10 @@ function Confirm({ text, yes, busy, onYes, onNo }: { text: string; yes: string; 
 }
 
 function CampusCard({ c, school, profile, onDone }: { c: Campus; school: School; profile: Profile; onDone: () => void }) {
-  const [mode, setMode] = useState<'view' | 'edit' | 'delete'>('view');
+  const [mode, setMode] = useState<'view' | 'edit' | 'delete' | 'clear'>('view');
+  const [counts, setCounts] = useState<{ students: number; attendance: number; reports: number } | null>(null);
+  const [typed, setTyped] = useState('');
+  const [cleared, setCleared] = useState('');
   const [f, setF] = useState({ name: c.name, address: c.address ?? '', contactName: c.contactName ?? '', contactPhone: c.contactPhone ?? '' });
   const a = useAction();
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
@@ -52,6 +55,11 @@ function CampusCard({ c, school, profile, onDone }: { c: Campus; school: School;
     b.delete(doc(db, 'campuses', c.id));
     audit(b, profile, 'campus.delete', 'campus', c.id, `Deleted campus ${c.name} (${school.name})`);
     await b.commit(); onDone();
+  });
+  const openClear = () => { setMode('clear'); setTyped(''); setCleared(''); setCounts(null); a.setError(''); void campusPeople(c.id).then(({ students, attendance, reports }) => setCounts({ students, attendance, reports })).catch(() => a.setError('Could not count the records. Try again.')); };
+  const clear = () => a.run(async () => {
+    const n = await clearCampusPeople(profile, c.id, c.name, school.name);
+    setCleared(`Deleted ${n} records from ${c.name}.`); setMode('view'); onDone();
   });
   const id = 'c' + c.id;
   return (
@@ -77,9 +85,24 @@ function CampusCard({ c, school, profile, onDone }: { c: Campus; school: School;
             <button className="ghost small" disabled={a.busy} onClick={() => void save({ active: !c.active }, `${c.active ? 'Switched off' : 'Switched on'} campus ${c.name} (${school.name})`)}>{c.active ? 'Switch off' : 'Switch on'}</button>
             <button className="ghost small danger-text" onClick={() => { setMode('delete'); a.setError(''); }}>Delete</button>
           </div>
+          <div className="btns"><button className="ghost small danger-text" onClick={openClear}>Delete all students and records…</button></div>
+          {cleared && <Msg kind="ok">{cleared}</Msg>}
         </>
       )}
       {mode === 'delete' && <Confirm text={`Delete the campus “${c.name}”? This cannot be undone. It only works if no students, staff or records are attached to it.`} yes="Yes, delete campus" busy={a.busy} onYes={() => void remove()} onNo={() => { setMode('view'); a.setError(''); }} />}
+      {mode === 'clear' && (
+        <div className="confirm" role="alertdialog">
+          {counts === null ? <p>Counting…</p> : counts.students + counts.attendance + counts.reports === 0 ? <p>There are no students, attendance records or training reports in {c.name}.</p> : (
+            <>
+              <p><b>{counts.students}</b> students, <b>{counts.attendance}</b> attendance records and <b>{counts.reports}</b> training reports in {c.name} will be deleted for good. Fee invoices and payments are not touched.</p>
+              <label htmlFor={id + 'x'}>Type the campus name to confirm: <b>{c.name}</b></label>
+              <input id={id + 'x'} value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" />
+              <div className="btns"><button className="danger" disabled={a.busy || typed.trim().toLowerCase() !== c.name.trim().toLowerCase()} onClick={() => void clear()}>{a.busy ? 'Deleting…' : 'Delete everything'}</button></div>
+            </>
+          )}
+          <div className="btns"><button className="ghost" onClick={() => { setMode('view'); a.setError(''); }}>Cancel</button></div>
+        </div>
+      )}
       {a.error && <Msg kind="err">{a.error}</Msg>}
     </article>
   );

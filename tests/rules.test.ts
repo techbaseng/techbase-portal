@@ -204,14 +204,16 @@ describe('students', () => {
     await assertSucceeds(setDoc(doc(db, 'students/TB-000001'), stu()));
     await assertFails(setDoc(doc(db, 'students/TB-000001'), stu({ firstName: 'Other' })));
   });
-  it('admin can edit and mark left, never delete, never change the school or number', async () => {
+  it('admin can edit, mark left and delete; never change the school or number', async () => {
     const db = asAdmin();
     await assertSucceeds(setDoc(doc(db, 'students/TB-000001'), stu()));
     await assertSucceeds(updateDoc(doc(db, 'students/TB-000001'), { className: 'JSS2', status: 'left' }));
     await assertFails(updateDoc(doc(db, 'students/TB-000001'), { schoolId: 's2' }));
     await assertFails(updateDoc(doc(db, 'students/TB-000001'), { studentNo: 'TB-000009' }));
     await assertFails(updateDoc(doc(db, 'students/TB-000001'), { campusId: 'c2' }));
-    await assertFails(deleteDoc(doc(db, 'students/TB-000001')));
+    await assertFails(deleteDoc(doc(asPat(), 'students/TB-000001')));
+    await assertFails(deleteDoc(doc(asIns(), 'students/TB-000001')));
+    await assertSucceeds(deleteDoc(doc(db, 'students/TB-000001')));
   });
   it('principals read their own school only and cannot write', async () => {
     await env.withSecurityRulesDisabled(async (ctx) => {
@@ -306,7 +308,9 @@ describe('attendance', () => {
     await assertSucceeds(setDoc(doc(asAdmin(), 'attendance/' + id), att({ updatedBy: 'admin1' })));
     await assertSucceeds(getDoc(doc(asPat(), 'attendance/' + id)));
     await assertFails(setDoc(doc(asPat(), 'attendance/t1_c1_JSS1_w04'), att({ week: '04', updatedBy: 'pat1' })));
-    await assertFails(deleteDoc(doc(asAdmin(), 'attendance/' + id)));
+    await assertFails(deleteDoc(doc(asIns(), 'attendance/' + id)));
+    await assertFails(deleteDoc(doc(asPat(), 'attendance/' + id)));
+    await assertSucceeds(deleteDoc(doc(asAdmin(), 'attendance/' + id)));
   });
   it('a term that does not exist is refused', async () => {
     await assertFails(setDoc(doc(asIns(), 'attendance/nope_c1_JSS1_w03'), att({ termId: 'nope' })));
@@ -328,6 +332,8 @@ describe('training reports', () => {
     await assertSucceeds(updateDoc(doc(asIns(), 'reports/r1'), { status: 'In progress' }));
     await assertFails(updateDoc(doc(asIns(), 'reports/r1'), { campusId: 'c2' }));
     await assertFails(deleteDoc(doc(asIns(), 'reports/r1')));
+    await assertFails(deleteDoc(doc(asPat(), 'reports/r1')));
+    await assertSucceeds(deleteDoc(doc(asAdmin(), 'reports/r1')));
   });
   it('refuses a bad date, a bad status, another campus and a forged author', async () => {
     await assertFails(setDoc(doc(asIns(), 'reports/r2'), rep({ date: '12/10/2026' })));
