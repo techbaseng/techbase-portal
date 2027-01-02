@@ -100,3 +100,64 @@ describe('parseCsv', () => {
     expect(parseCsv('Name,Class\r\n"Ade, Bola",JSS1\r\nEze Kemi,SS2\r\n')).toEqual([['Name', 'Class'], ['Ade, Bola', 'JSS1'], ['Eze Kemi', 'SS2']]);
   });
 });
+
+import { markValue, parseAttendance } from '../src/import/attendance';
+describe('attendance import', () => {
+  it('reads marks in many styles', () => {
+    expect([1, '1', 'P', 'present', true].map(markValue)).toEqual([true, true, true, true, true]);
+    expect([0, '0', 'A', 'absent', false].map(markValue)).toEqual([false, false, false, false, false]);
+    expect([null, '', '  ', 7, 'maybe'].map(markValue)).toEqual([null, null, null, null, null]);
+  });
+  it('reads week columns even when a week is missing', () => {
+    const rows = [
+      ['BMHS IKOLA'], ['S/N', 'LASTNAME', 'FIRSTNAME', 'CLASS', 'WEEK 1', 'WEEK 2', 'WEEK 3', 'WEEK 5'],
+      [1, 'Ade', 'Bola', 'JS1', 1, 0, null, 1], [2, 'Eze', 'Kemi', 'SSS2', 1, 1, 1, 1], [null, 'TOTAL', null, null, 2, 1, 1, 2],
+    ];
+    const r = parseAttendance(rows);
+    expect(r.weekColumns).toEqual([1, 2, 3, 5]);
+    expect(r.rows).toHaveLength(2);
+    expect(r.rows[0]).toMatchObject({ lastName: 'Ade', className: 'JSS1', weeks: { 1: true, 2: false, 3: null, 5: true } });
+    expect(r.rows[1].className).toBe('SS2');
+  });
+  it('explains when there are no week columns', () => {
+    expect(parseAttendance([['Name', 'Class'], ['Ade Bola', 'JSS1']]).problem).toMatch(/week columns/);
+  });
+});
+
+import { matchCampus, parseReports } from '../src/import/reports';
+describe('training report import', () => {
+  const rows = [
+    ['School', 'Project Carried Out', 'Status', 'Instructor', 'Date'],
+    ['BMHS Ikola', 'Scratch: animate your name', 'Done', 'Joy ', new Date(2026, 9, 12)],
+    ['BMHS Ikola', 'Scratch: animate your name', 'Done', 'Joy', '12/10/2026'],
+    ['BMHS Isolo', 'HTML basics', 'done', 'victor', '2027-03-01'],
+    ['BMHS Ijegun', '', 'Done', 'Mayowa', 'soon'],
+    [null, null, null, null, null],
+  ];
+  const r = parseReports(rows, '2026-12-31');
+  it('cleans instructor names, dates and statuses', () => {
+    expect(r.rows).toHaveLength(4);
+    expect(r.rows[0]).toMatchObject({ instructorName: 'Joy', date: '2026-10-12', status: 'Done' });
+    expect(r.rows[2]).toMatchObject({ instructorName: 'Victor', status: 'Done' });
+  });
+  it('flags duplicates, future dates, missing dates and missing projects', () => {
+    expect(r.rows[1].issues).toContain('duplicate');
+    expect(r.rows[2].issues).toContain('future-date');
+    expect(r.rows[3].issues).toEqual(expect.arrayContaining(['no-date', 'no-project']));
+  });
+  it('matches the campus named in the school label', () => {
+    const c = [{ id: 'a', name: 'Ikola' }, { id: 'b', name: 'Ijegun' }, { id: 'c', name: 'Isolo' }];
+    expect(matchCampus('BMHS Ikola', c)).toBe('a');
+    expect(matchCampus('Baptist Model High Schools, Isolo', c)).toBe('c');
+    expect(matchCampus('KBI Schools', c)).toBeNull();
+  });
+  it('explains a wrong sheet', () => { expect(parseReports([['x']], '2026-12-31').problem).toMatch(/columns School/); });
+});
+
+describe('names that start like a header word are real students', () => {
+  it('keeps Nonso, Noah, Nora, Classic and Studentson', () => {
+    const rows = [['Name', 'Class'], ['Nonso Ade', 'JSS1'], ['Noah Eze', 'JSS1'], ['Nora Bello', 'JSS2'], ['Classic Musa', 'JSS2'], ['Studentson Ola', 'SS1'], ['Total', ''], ['No. 3 Ade', 'SS1']];
+    const r = parseStudents(rows, 'surname-first', null);
+    expect(r.students.map((s) => s.lastName)).toEqual(['Nonso', 'Noah', 'Nora', 'Classic', 'Studentson']);
+  });
+});

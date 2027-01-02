@@ -8,7 +8,7 @@ export const Brand = () => (
   </Link>
 );
 
-export function Msg({ kind, children }: { kind: 'err' | 'ok' | 'info'; children: ReactNode }) {
+export function Msg({ kind, children }: { kind: 'err' | 'ok' | 'info' | 'warn'; children: ReactNode }) {
   return <div className={'msg ' + kind} role={kind === 'err' ? 'alert' : 'status'}>{children}</div>;
 }
 

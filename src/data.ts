@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { collection, doc, getDoc, getDocs, limit, orderBy, query, where } from 'firebase/firestore';
 import { db } from './firebase';
-import type { AuditEntry, Campus, Invite, Profile, School } from './types';
+import type { AuditEntry, Campus, Invite, Profile, School, Term } from './types';
 
 /** Loads the schools and campuses this person is allowed to see. */
 export function useOrg(profile: Profile) {
@@ -62,4 +62,18 @@ export function useAudit() {
       .catch(() => setError('Could not load the activity log.'));
   }, []);
   return { items, error };
+}
+
+export function useTerms() {
+  const [terms, setTerms] = useState<Term[]>([]);
+  const [error, setError] = useState('');
+  const reload = useCallback(async () => {
+    try {
+      const s = await getDocs(collection(db, 'terms'));
+      setTerms(s.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<Term, 'id'>) })).sort((a, b) => (b.session + b.term).localeCompare(a.session + a.term)));
+      setError('');
+    } catch { setError('Could not load terms.'); }
+  }, []);
+  useEffect(() => { void reload(); }, [reload]);
+  return { terms, error, reload };
 }
