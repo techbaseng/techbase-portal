@@ -10,6 +10,11 @@ import Staff from './pages/Staff';
 import Activity from './pages/Activity';
 import Students from './pages/Students';
 import ImportStudents from './pages/ImportStudents';
+import Attendance from './pages/Attendance';
+import Reports from './pages/Reports';
+import Fees from './pages/Fees';
+import InvoiceView from './pages/InvoiceView';
+import Setup from './pages/Setup';
 
 function Landing() {
   const { user } = useAuth();
@@ -19,6 +24,7 @@ function Landing() {
         <Link className="btn" to={user ? '/app' : '/login'}>{user ? 'Open portal' : 'Sign in'}</Link></div></header>
       <main><div className="wrap">
         <section className="hero">
+          <span className="eyebrow">For schools and instructors</span>
           <h1>Run your STEM classes in one place.</h1>
           <p>The Techbase portal helps schools, instructors and administrators keep student lists, attendance, training reports and fee records together, simply and safely.</p>
           <div className="row mt"><Link className="btn" to="/login">Sign in</Link></div>
@@ -54,7 +60,7 @@ function Login() {
   return (
     <>
       <header className="top"><div className="wrap"><Brand /></div></header>
-      <main><div className="wrap"><div className="center card">
+      <main><div className="wrap"><div className="center card form-card">
         <h1>{mode === 'in' ? 'Sign in' : 'Create your account'}</h1>
         {!configured && <Msg kind="err">This portal is not connected to its database yet.</Msg>}
         <div className="tabs">
@@ -85,7 +91,7 @@ function Screen({ children }: { children: ReactNode }) {
     <>
       <header className="top"><div className="wrap"><Brand /><span className="sp" /><span className="who">{user?.email}</span>
         <button className="ghost small" onClick={() => void logout()}>Sign out</button></div></header>
-      <main><div className="wrap"><div className="center card">{children}</div></div></main>
+      <main><div className="wrap"><div className="center card form-card">{children}</div></div></main>
     </>
   );
 }
@@ -153,7 +159,11 @@ function Shell() {
           <NavLink to="/app" end className={({ isActive }) => (isActive ? 'on' : '')}>Home</NavLink>
           {admin && <NavLink to="/app/schools" className={({ isActive }) => (isActive ? 'on' : '')}>Schools</NavLink>}
           <NavLink to="/app/students" className={({ isActive }) => (isActive ? 'on' : '')}>Students</NavLink>
+          <NavLink to="/app/attendance" className={({ isActive }) => (isActive ? 'on' : '')}>Attendance</NavLink>
+          <NavLink to="/app/reports" className={({ isActive }) => (isActive ? 'on' : '')}>Reports</NavLink>
+          {(admin || profile.role === 'principal' || profile.role === 'bursar') && <NavLink to="/app/fees" className={({ isActive }) => (isActive ? 'on' : '')}>Fees</NavLink>}
           {admin && <NavLink to="/app/staff" className={({ isActive }) => (isActive ? 'on' : '')}>Staff</NavLink>}
+          {admin && <NavLink to="/app/setup" className={({ isActive }) => (isActive ? 'on' : '')}>Setup</NavLink>}
           {admin && <NavLink to="/app/activity" className={({ isActive }) => (isActive ? 'on' : '')}>Activity</NavLink>}
         </nav>
         <span className="sp" /><span className="who">{profile.name} · {ROLE_LABEL[profile.role]}</span>
@@ -165,6 +175,11 @@ function Shell() {
           <Route path="schools" element={admin ? <Schools profile={profile} /> : <Navigate to="/app" replace />} />
           <Route path="students" element={<Students profile={profile} />} />
           <Route path="students/import" element={admin ? <ImportStudents profile={profile} /> : <Navigate to="/app/students" replace />} />
+          <Route path="attendance" element={<Attendance profile={profile} />} />
+          <Route path="reports" element={<Reports profile={profile} />} />
+          <Route path="fees" element={admin || profile.role === 'principal' || profile.role === 'bursar' ? <Fees profile={profile} /> : <Navigate to="/app" replace />} />
+          <Route path="fees/:id" element={admin || profile.role === 'principal' || profile.role === 'bursar' ? <InvoiceView profile={profile} /> : <Navigate to="/app" replace />} />
+          <Route path="setup" element={admin ? <Setup profile={profile} /> : <Navigate to="/app" replace />} />
           <Route path="staff" element={admin ? <Staff profile={profile} /> : <Navigate to="/app" replace />} />
           <Route path="activity" element={admin ? <Activity /> : <Navigate to="/app" replace />} />
           <Route path="*" element={<Navigate to="/app" replace />} />

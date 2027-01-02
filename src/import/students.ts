@@ -41,7 +41,7 @@ const isName = (s: string) => /^(student'?s?\s*)?(full\s*)?names?$/i.test(s);
 const isLast = (s: string) => /^(last\s*name|surname|family\s*name)$/i.test(s);
 const isFirst = (s: string) => /^(first\s*name|given\s*name|other\s*names?)$/i.test(s);
 const isClass = (s: string) => /^(class|level|grade|form)$/i.test(s);
-const SKIP_ROW = /^(total|sub-?total|grand\s*total|summary|class|s\/?n|no\.?|#|name|student)/i;
+const SKIP_ROW = /^(total|sub-?total|grand\s*total|summary|class|s\/?n|no\.?|#|name|student)(\s|:|$)/i;
 
 export function findColumns(rows: Sheet): { headerRow: number; columns: ParseResult['columns'] } | null {
   for (let r = 0; r < Math.min(rows.length, 25); r++) {
@@ -72,11 +72,11 @@ export function parseStudents(rows: Sheet, nameOrder: NameOrder, defaultClass: C
   let skipped = 0;
   for (let r = headerRow + 1; r < rows.length; r++) {
     const row = rows[r] ?? [];
-    let first = ''; let last = '';
+    let first = ''; let last = ''; let shown = '';
     if (columns.last !== undefined && columns.first !== undefined) {
-      last = cleanName(text(row[columns.last])); first = cleanName(text(row[columns.first]));
+      last = cleanName(text(row[columns.last])); first = cleanName(text(row[columns.first])); shown = (last + ' ' + first).trim();
     } else {
-      const full = cleanName(text(row[columns.name!]));
+      const full = cleanName(text(row[columns.name!])); shown = full;
       const t = full.split(' ').filter(Boolean);
       if (t.length === 1) { last = t[0]; }
       else if (t.length > 1) {
@@ -85,7 +85,7 @@ export function parseStudents(rows: Sheet, nameOrder: NameOrder, defaultClass: C
       }
     }
     const whole = (first + ' ' + last).trim();
-    if (!whole || SKIP_ROW.test(whole) || /^\d+$/.test(whole) || normaliseClass(whole)) { if (whole) skipped++; continue; }
+    if (!whole || SKIP_ROW.test(shown) || /^\d+$/.test(whole) || normaliseClass(whole)) { if (whole) skipped++; continue; }
     const rawClass = columns.cls !== undefined ? text(row[columns.cls]) : '';
     let className = rawClass ? normaliseClass(rawClass) : defaultClass;
     const issues: IssueCode[] = [];

@@ -7,6 +7,18 @@ Live at https://portal.techbasengr.com.ng (after setup below). Public marketing 
 ## Phase 3: students and Excel import
 Students page (filter, search, add, edit, mark as left) and a spreadsheet import (.xlsx or .csv) with a preview that flags missing or unknown classes, one-word names and repeated names before anything is saved. Class labels like JS1, SSS2, Pry 4 are cleaned to JSS1, SS2, Primary 4. Students are never deleted. Only administrators change student records; principals, bursars and instructors can view their own school or campuses.
 
+## Phase 4: terms, attendance and training reports
+- **Setup** (administrator): terms (session, 1st/2nd/3rd term, number of weeks), fee per student for each school, and the address and bank accounts printed on invoices.
+- **Attendance**: pick term, campus, class and week, tap each student (present, absent, not marked) and save. A term overview shows every week for the class with percentages. Instructors mark only their own campuses; principals and bursars view. Weekly sheets with WEEK 1, WEEK 2… columns (1 = present, 0 = absent) can be imported; students are matched by name to students already in the portal.
+- **Training reports**: instructors record what was taught, status (Done, In progress, Not done) and date. The administrator can import past reports from a sheet with School, Project Carried Out, Status, Instructor, Date, and match each school name to a campus.
+
+## Phase 5: fees and invoices (records only)
+- The administrator raises an invoice for a campus and term: number of students (filled in from the active students), fee each (taken from the school), and the balance brought forward (filled in from the campus's latest unpaid invoice). **Each invoice keeps the fee it was raised at.** Invoice numbers run on from a counter (first use asks for the starting number; the last one issued on paper was 00002009).
+- Payments are recorded by the administrator against an invoice. A mistake is **voided with a reason**, never edited or deleted. Balance = brought forward + amount - payments that are not voided.
+- "Still to be paid" counts only the newest open invoice of each campus, because each new invoice already carries the earlier balance.
+- The invoice page prints or saves as PDF and matches the paper invoice (logo, bill to, items, total balance, bank accounts, contact line).
+- Principals and bursars can view their own school's invoices. There is no online payment anywhere.
+
 ## Phase 2
 Landing page, sign-in (email + password with email confirmation, or Google), invite-only access, roles, schools and campuses, staff invitations, administrator activity log.
 
@@ -26,10 +38,18 @@ Design rules:
 | `schools/{id}` | auto | name, shortName, address, contact, active |
 | `campuses/{id}` | auto | schoolId, name, address, active |
 | `auditLogs/{id}` | auto | actor, action, target, summary, time |
+| `students/{TB-000123}` | student number | school, campus, name, class, status |
+| `terms/{id}` | e.g. 2026-2027-t1 | label, session, term, weeks, dates |
+| `attendance/{term_campus_class_weekNN}` | one per class per week | marks: studentNo -> true/false |
+| `reports/{id}` | auto | campus, project, status, instructor, date |
+| `invoices/{00002010}` | invoice number | campus, term, students, fee, brought forward, amount, status |
+| `payments/{id}` | auto | invoice, amount, date, method, voided |
+| `settings/billing` | fixed | address, phones, email, bank accounts |
+| `counters/{students,invoices}` | fixed | next number |
 
 Added in Phase 3: `students/{TB-000123}` (permanent number as the document id; school, campus, class, status; names and class only, nothing else), `counters/students` (next number), `imports/{id}` (one record per spreadsheet import).
 
-Planned next: terms, attendance by date, training reports, fee settings, invoices (rate frozen when issued), payments, import history.
+
 
 ## Setup checklist (one time)
 1. **Firebase project** (console.firebase.google.com): add project `techbase-portal`, Analytics off, stay on the free Spark plan.
