@@ -1,7 +1,23 @@
 import { useCallback, useEffect, useState } from 'react';
-import { collection, doc, getDoc, getDocs, limit, orderBy, query, where } from 'firebase/firestore';
+import { collection, doc, getDoc, getDocs, limit, orderBy, query, where, type QueryConstraint, type QueryDocumentSnapshot } from 'firebase/firestore';
 import { db } from './firebase';
 import type { AuditEntry, Campus, Invite, Profile, School, Term } from './types';
+
+/** True when this person can only see particular campuses (instructors, or principals/bursars the admin tied to campuses). */
+export const campusScoped = (p: Profile) =>
+  p.role === 'instructor' || ((p.role === 'principal' || p.role === 'bursar') && p.campusIds.length > 0);
+
+/**
+ * Reads a collection the way the safety rules allow: everything for admins, campus by campus for
+ * campus-scoped staff, school by school for everyone else.
+ */
+export async function readScoped(profile: Profile, name: string, extra: QueryConstraint[] = []): Promise<QueryDocumentSnapshot[]> {
+  const col = collection(db, name);
+  const qs = profile.role === 'admin' ? [query(col, ...extra)]
+    : campusScoped(profile) ? profile.campusIds.map((c) => query(col, where('campusId', '==', c), ...extra))
+      : profile.schoolIds.map((s) => query(col, where('schoolId', '==', s), ...extra));
+  return (await Promise.all(qs.map((q) => getDocs(q)))).flatMap((sn) => sn.docs);
+}
 
 /** Loads the schools and campuses this person is allowed to see. */
 export function useOrg(profile: Profile) {
@@ -24,6 +40,7 @@ export function useOrg(profile: Profile) {
           cd.forEach((d) => c.push({ id: d.id, ...(d.data() as Omit<Campus, 'id'>) }));
         }
       }
+      if ((profile.role === 'principal' || profile.role === 'bursar') && profile.campusIds.length > 0) c = c.filter((x) => profile.campusIds.includes(x.id));
       s.sort((a, b) => a.name.localeCompare(b.name));
       c.sort((a, b) => a.name.localeCompare(b.name));
       setSchools(s); setCampuses(c); setError('');
@@ -31,7 +48,7 @@ export function useOrg(profile: Profile) {
       setError('Could not load schools. Check your connection and try again.');
     }
     setLoading(false);
-  }, [profile.role, profile.schoolIds.join(',')]);
+  }, [profile.role, profile.schoolIds.join(','), profile.campusIds.join(',')]);
   useEffect(() => { void reload(); }, [reload]);
   return { schools, campuses, loading, error, reload };
 }

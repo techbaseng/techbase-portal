@@ -4,6 +4,15 @@ Private-access portal for Techbase Consultant Services: schools, campuses, staff
 
 Live at https://portal.techbasengr.com.ng (after setup below). Public marketing site: https://techbasengr.com.ng.
 
+## Schools and campuses
+A **school** has one or many **campuses**. Students, attendance, training reports and invoices always belong to a campus.
+- **One location** (e.g. Titilope Nursery and Primary School): adding the school also creates its single campus, with the address, contact person and phone you type.
+- **Several campuses** (e.g. Baptist Model High Schools: Ikola, Ijegun, Isolo): add the school, then add each campus with its own address, contact person and phone.
+- Open a school (Schools > the school card) to edit details. Every edit screen says what is being edited ("Editing campus: Ikola") and every box has a label.
+- **Delete** (administrator only) is allowed for a campus or school only when nothing is attached (no students, attendance, reports, invoices, payments, staff or waiting invites). Otherwise the app explains what is attached and suggests **Switch off**.
+- **Principals and bursars**: by default they see the whole school. In Staff, tick particular campuses to limit someone to them (for example one principal per BMHS campus). Instructors always work per campus.
+- After merging, paste the updated `firebase/firestore.rules` into Firebase console > Firestore Database > Rules and press Publish.
+
 ## Phase 3: students and Excel import
 Students page (filter, search, add, edit, mark as left) and a spreadsheet import (.xlsx or .csv) with a preview that flags missing or unknown classes, one-word names and repeated names before anything is saved. Class labels like JS1, SSS2, Pry 4 are cleaned to JSS1, SS2, Primary 4. Students are never deleted. Only administrators change student records; principals, bursars and instructors can view their own school or campuses.
 
@@ -26,7 +35,7 @@ Design rules:
 - **Firebase Spark plan only.** No Cloud Functions, no payments. Money features (later) are record-keeping only.
 - **Invite only.** An administrator invites an email address with a role and schools. That person creates an account with the same email, confirms it, and the portal creates their profile from the invite. Rules stop anyone claiming more than they were invited for.
 - **Roles can only be changed by an active administrator**, and never on their own account.
-- **Nothing is deleted from the app.** Schools, campuses and people are switched off, not removed.
+- **Switch off instead of deleting.** People, students and money records are never deleted. Only an administrator can delete a school or campus, and only when nothing is attached to it.
 - **Every administrator change is written to `auditLogs`** in the same save as the change. Entries cannot be edited or deleted.
 - **No student data lives in this repository.** Never commit spreadsheets or exports.
 
@@ -35,8 +44,8 @@ Design rules:
 |---|---|---|
 | `users/{uid}` | Firebase Auth uid | name, email, role (`admin`, `principal`, `bursar`, `instructor`, `student`), `schoolIds`, `campusIds`, `active` |
 | `invites/{lowercase email}` | email | role, schoolIds, campusIds, createdBy |
-| `schools/{id}` | auto | name, shortName, address, contact, active |
-| `campuses/{id}` | auto | schoolId, name, address, active |
+| `schools/{id}` | auto | name, shortName, address, contactName, contactPhone, active |
+| `campuses/{id}` | auto | schoolId, name, address, contactName, contactPhone, active |
 | `auditLogs/{id}` | auto | actor, action, target, summary, time |
 | `students/{TB-000123}` | student number | school, campus, name, class, status |
 | `terms/{id}` | e.g. 2026-2027-t1 | label, session, term, weeks, dates |

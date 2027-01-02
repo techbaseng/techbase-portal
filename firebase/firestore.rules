@@ -3,7 +3,8 @@ rules_version = '2';
 // Techbase STEM Programme Portal - Phase 2 rules.
 // Spark plan, no Cloud Functions. Roles live in users/{uid}.role and can only be
 // changed by an active admin. Staff join by claiming an invite made for their
-// verified email address. Nothing is ever hard-deleted from the client.
+// verified email address. Only an admin can delete a school or a campus (the app
+// first checks that nothing is attached to it); everything else is switched off, not deleted.
 service cloud.firestore {
   match /databases/{database}/documents {
 
@@ -29,8 +30,13 @@ service cloud.firestore {
     function staffOfCampus(campusId) {
       return isActive() && me().role == 'instructor' && campusId in me().get('campusIds', []);
     }
-    function staffOfSchool(schoolId) {
-      return isActive() && me().role in ['principal', 'bursar'] && schoolId in mySchools();
+    // Principals and bursars see their whole school, unless the admin ticked specific
+    // campuses for them (then only those campuses). Campus ids are unique, so a campus-only
+    // query can be proven from the campus id alone.
+    function staffSees(schoolId, campusId) {
+      return isActive() && me().role in ['principal', 'bursar']
+        && ((me().get('campusIds', []).size() == 0 && schoolId in mySchools())
+            || campusId in me().get('campusIds', []));
     }
     function campusSchool(id) { return get(/databases/$(database)/documents/campuses/$(id)).data.schoolId; }
 
@@ -120,7 +126,7 @@ service cloud.firestore {
         && optText(request.resource.data.get('contactName', ''), 120)
         && optText(request.resource.data.get('contactPhone', ''), 30)
         && request.resource.data.active is bool;
-      allow delete: if false;
+      allow delete: if isAdmin();
     }
 
     // ---------- campuses ----------
@@ -129,20 +135,24 @@ service cloud.firestore {
       allow list: if isAdmin()
         || (isActive() && resource.data.schoolId in mySchools());
       allow create: if isAdmin()
-        && request.resource.data.keys().hasOnly(['schoolId', 'name', 'address', 'active', 'createdAt'])
+        && request.resource.data.keys().hasOnly(['schoolId', 'name', 'address', 'contactName', 'contactPhone', 'active', 'createdAt'])
         && request.resource.data.keys().hasAll(['schoolId', 'name', 'active', 'createdAt'])
         && request.resource.data.schoolId is string
-        && exists(/databases/$(database)/documents/schools/$(request.resource.data.schoolId))
+        && existsAfter(/databases/$(database)/documents/schools/$(request.resource.data.schoolId))
         && okText(request.resource.data.name, 120)
         && optText(request.resource.data.get('address', ''), 240)
+        && optText(request.resource.data.get('contactName', ''), 120)
+        && optText(request.resource.data.get('contactPhone', ''), 30)
         && request.resource.data.active is bool
         && request.resource.data.createdAt == request.time;
       allow update: if isAdmin()
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'address', 'active'])
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'address', 'contactName', 'contactPhone', 'active'])
         && okText(request.resource.data.name, 120)
         && optText(request.resource.data.get('address', ''), 240)
+        && optText(request.resource.data.get('contactName', ''), 120)
+        && optText(request.resource.data.get('contactPhone', ''), 30)
         && request.resource.data.active is bool;
-      allow delete: if false;
+      allow delete: if isAdmin();
     }
 
     // ---------- audit log (append-only) ----------
@@ -170,7 +180,7 @@ service cloud.firestore {
     function campusOf(id) { return get(/databases/$(database)/documents/campuses/$(id)).data; }
     match /students/{studentNo} {
       allow read: if isAdmin()
-        || (isActive() && me().role in ['principal', 'bursar'] && resource.data.schoolId in mySchools())
+        || staffSees(resource.data.schoolId, resource.data.campusId)
         || (isActive() && me().role == 'instructor' && resource.data.campusId in me().get('campusIds', []));
       allow create: if isAdmin()
         && studentNo.matches('^TB-[0-9]{6}$')
@@ -281,7 +291,7 @@ service cloud.firestore {
         && d.updatedAt == request.time;
     }
     match /attendance/{id} {
-      allow read: if isAdmin() || staffOfSchool(resource.data.schoolId) || staffOfCampus(resource.data.campusId);
+      allow read: if isAdmin() || staffSees(resource.data.schoolId, resource.data.campusId) || staffOfCampus(resource.data.campusId);
       allow create: if canMark(request.resource.data) && okAttendance(id, request.resource.data);
       allow update: if canMark(resource.data) && okAttendance(id, request.resource.data);
       allow delete: if false;
@@ -296,7 +306,7 @@ service cloud.firestore {
         && optText(d.get('note', ''), 500);
     }
     match /reports/{id} {
-      allow read: if isAdmin() || staffOfSchool(resource.data.schoolId) || staffOfCampus(resource.data.campusId);
+      allow read: if isAdmin() || staffSees(resource.data.schoolId, resource.data.campusId) || staffOfCampus(resource.data.campusId);
       allow create: if (isAdmin() || (staffOfCampus(request.resource.data.campusId) && request.resource.data.schoolId in mySchools()))
         && request.resource.data.keys().hasOnly(['schoolId', 'campusId', 'project', 'status', 'instructorName', 'date', 'note', 'source', 'createdBy', 'createdAt'])
         && request.resource.data.keys().hasAll(['schoolId', 'campusId', 'project', 'status', 'instructorName', 'date', 'createdBy', 'createdAt'])
@@ -314,7 +324,7 @@ service cloud.firestore {
     // ---------- invoices and payments (records only, no online payment) ----------
     // An invoice keeps the rate it was issued at. Payments are never edited; a mistake is voided.
     match /invoices/{id} {
-      allow read: if isAdmin() || staffOfSchool(resource.data.schoolId);
+      allow read: if isAdmin() || staffSees(resource.data.schoolId, resource.data.campusId);
       allow create: if isAdmin()
         && id.matches('^[0-9]{8}$')
         && request.resource.data.keys().hasOnly(['invoiceNo', 'schoolId', 'campusId', 'termId', 'issuedOn', 'studentCount', 'rate', 'broughtForward', 'amount', 'note', 'status', 'createdBy', 'createdAt'])
@@ -340,7 +350,7 @@ service cloud.firestore {
       allow delete: if false;
     }
     match /payments/{id} {
-      allow read: if isAdmin() || staffOfSchool(resource.data.schoolId);
+      allow read: if isAdmin() || staffSees(resource.data.schoolId, resource.data.campusId);
       allow create: if isAdmin()
         && request.resource.data.keys().hasOnly(['invoiceId', 'schoolId', 'campusId', 'amount', 'paidOn', 'method', 'reference', 'note', 'voided', 'voidReason', 'createdBy', 'createdAt'])
         && request.resource.data.keys().hasAll(['invoiceId', 'schoolId', 'campusId', 'amount', 'paidOn', 'method', 'voided', 'createdBy', 'createdAt'])

@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
-import { collection, doc, getDocs, query, serverTimestamp, where, writeBatch } from 'firebase/firestore';
+import { collection, doc, serverTimestamp, writeBatch } from 'firebase/firestore';
 import { db } from '../firebase';
 import { audit } from '../audit';
-import { useOrg } from '../data';
+import { readScoped, useOrg } from '../data';
 import { niceDate, today } from '../fmt';
 import { matchCampus, parseReports, type ParsedReport, type ReportStatus } from '../import/reports';
 import { cleanName } from '../import/students';
@@ -12,13 +12,9 @@ import type { Campus, Profile, Report } from '../types';
 const STATUSES: ReportStatus[] = ['Done', 'In progress', 'Not done'];
 const tone = (s: string) => (s === 'Done' ? 'good' : s === 'In progress' ? '' : 'bad');
 
-async function loadReports(profile: Profile, campusIds: string[], schoolIds: string[]): Promise<Report[]> {
-  const col = collection(db, 'reports');
-  const snaps = profile.role === 'admin' ? [await getDocs(col)]
-    : profile.role === 'instructor' ? await Promise.all(campusIds.map((c) => getDocs(query(col, where('campusId', '==', c)))))
-      : await Promise.all(schoolIds.map((s) => getDocs(query(col, where('schoolId', '==', s)))));
-  const out: Report[] = [];
-  snaps.forEach((sn) => sn.forEach((d) => out.push({ id: d.id, ...(d.data() as Omit<Report, 'id'>) })));
+async function loadReports(profile: Profile): Promise<Report[]> {
+  const docs = await readScoped(profile, 'reports');
+  const out = docs.map((d) => ({ id: d.id, ...(d.data() as Omit<Report, 'id'>) }));
   return out.sort((a, b) => b.date.localeCompare(a.date));
 }
 
@@ -140,7 +136,7 @@ export default function Reports({ profile }: { profile: Profile }) {
   const canAdd = profile.role === 'admin' || profile.role === 'instructor';
   async function reload() {
     setLoading(true);
-    try { setList(await loadReports(profile, profile.campusIds, profile.schoolIds)); setError(''); } catch { setError('Could not load reports.'); }
+    try { setList(await loadReports(profile)); setError(''); } catch { setError('Could not load reports.'); }
     setLoading(false);
   }
   useEffect(() => { void reload(); }, []); // eslint-disable-line react-hooks/exhaustive-deps

@@ -1,21 +1,18 @@
 import { collection, getDocs, query, where } from 'firebase/firestore';
 import { db } from './firebase';
+import { readScoped } from './data';
 import type { Invoice, Payment, Profile } from './types';
 
 export async function loadInvoices(profile: Profile): Promise<Invoice[]> {
-  const col = collection(db, 'invoices');
-  const snaps = profile.role === 'admin' ? [await getDocs(col)] : await Promise.all(profile.schoolIds.map((s) => getDocs(query(col, where('schoolId', '==', s)))));
-  const out: Invoice[] = [];
-  snaps.forEach((sn) => sn.forEach((d) => out.push({ id: d.id, ...(d.data() as Omit<Invoice, 'id'>) })));
+  const docs = await readScoped(profile, 'invoices');
+  const out = docs.map((d) => ({ id: d.id, ...(d.data() as Omit<Invoice, 'id'>) }));
   return out.sort((a, b) => b.invoiceNo.localeCompare(a.invoiceNo));
 }
-export async function loadPayments(profile: Profile, invoiceId?: string, schoolId?: string): Promise<Payment[]> {
-  const col = collection(db, 'payments');
-  let snaps;
-  if (invoiceId && schoolId) snaps = [await getDocs(query(col, where('schoolId', '==', schoolId), where('invoiceId', '==', invoiceId)))];
-  else snaps = profile.role === 'admin' ? [await getDocs(col)] : await Promise.all(profile.schoolIds.map((s) => getDocs(query(col, where('schoolId', '==', s)))));
-  const out: Payment[] = [];
-  snaps.forEach((sn) => sn.forEach((d) => out.push({ id: d.id, ...(d.data() as Omit<Payment, 'id'>) })));
+export async function loadPayments(profile: Profile, invoiceId?: string, schoolId?: string, campusId?: string): Promise<Payment[]> {
+  let docs;
+  if (invoiceId && schoolId && campusId) docs = (await getDocs(query(collection(db, 'payments'), where('schoolId', '==', schoolId), where('campusId', '==', campusId), where('invoiceId', '==', invoiceId)))).docs;
+  else docs = await readScoped(profile, 'payments');
+  const out = docs.map((d) => ({ id: d.id, ...(d.data() as Omit<Payment, 'id'>) }));
   return out.sort((a, b) => a.paidOn.localeCompare(b.paidOn));
 }
 export const paidOf = (ps: Payment[], invoiceId: string) => ps.filter((p) => p.invoiceId === invoiceId && !p.voided).reduce((n, p) => n + p.amount, 0);

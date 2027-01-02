@@ -26,7 +26,7 @@ export default function InvoiceView({ profile }: { profile: Profile }) {
       const [sc, ca, te, bi] = await Promise.all([getDoc(doc(db, 'schools', i.schoolId)), getDoc(doc(db, 'campuses', i.campusId)), getDoc(doc(db, 'terms', i.termId)), getDoc(doc(db, 'settings', 'billing'))]);
       setNames({ school: sc.data()?.name ?? '', short: sc.data()?.shortName ?? '', campus: ca.data()?.name ?? '', term: te.data()?.label ?? '' });
       if (bi.exists()) setBill(bi.data() as Billing);
-      setPays(await loadPayments(profile, i.id, i.schoolId));
+      setPays(await loadPayments(profile, i.id, i.schoolId, i.campusId));
     } catch { setError('Could not load this invoice.'); }
   }
   useEffect(() => { void load(); }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
